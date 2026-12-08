@@ -1,0 +1,78 @@
+{
+  "expo": {
+    "name": "HEIMVAR",
+    "slug": "heimvar",
+    "owner": "reisige-gmbh",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#ffffff",
+    "ios": {
+      "supportsTablet": true,
+      "requireFullScreen": false,
+      "bundleIdentifier": "com.reisige.heimvar",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSCameraUsageDescription": "HEIMVAR nutzt die Kamera, um Rechnungen, Belege und Verträge zu fotografieren.",
+        "NSPhotoLibraryUsageDescription": "HEIMVAR braucht Zugriff auf deine Fotos, damit du Belege und Dokumente hochladen kannst.",
+        "NSPhotoLibraryAddUsageDescription": "HEIMVAR speichert auf Wunsch Dokumente in deine Fotos.",
+        "NSFaceIDUsageDescription": "Mit Face ID schützt du HEIMVAR vor fremdem Zugriff.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "de",
+        "CFBundleAllowMixedLocalizations": true
+      }
+    },
+    "android": {
+      "package": "com.reisige.heimvar",
+      "adaptiveIcon": {
+        "backgroundColor": "#A63A1F",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "CAMERA",
+        "USE_BIOMETRIC"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-sharing",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 150,
+          "backgroundColor": "#ffffff",
+          "resizeMode": "contain"
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Mit Face ID schützt du HEIMVAR vor fremdem Zugriff."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "16.4"
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#A63A1F"
+        }
+      ]
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    }
+  }
+}
