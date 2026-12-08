@@ -3,7 +3,7 @@
     "name": "HEIMVAR",
     "slug": "heimvar",
     "owner": "reisige-gmbh",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -12,7 +12,7 @@
       "supportsTablet": true,
       "requireFullScreen": false,
       "bundleIdentifier": "com.reisige.heimvar",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "infoPlist": {
         "NSCameraUsageDescription": "HEIMVAR nutzt die Kamera, um Rechnungen, Belege und Verträge zu fotografieren.",
         "NSPhotoLibraryUsageDescription": "HEIMVAR braucht Zugriff auf deine Fotos, damit du Belege und Dokumente hochladen kannst.",
@@ -21,7 +21,8 @@
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "de",
         "CFBundleAllowMixedLocalizations": true
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.reisige.heimvar",
@@ -40,6 +41,7 @@
     "plugins": [
       "expo-sharing",
       "expo-web-browser",
+      "expo-apple-authentication",
       [
         "expo-splash-screen",
         {

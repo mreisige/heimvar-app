@@ -18,6 +18,8 @@ import * as Network from 'expo-network';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }) });
@@ -30,7 +32,7 @@ const BG = '#ffffff';
 
 // Wird vor dem Laden der Seite eingespielt: HEIMVAR weiß dann, dass es in der App läuft.
 const BRIDGE = `
-window.HEIMVAR_APP={platform:'${Platform.OS}',version:'1.0.0',push:true};
+window.HEIMVAR_APP={platform:'${Platform.OS}',version:'1.0.1',apple:${Platform.OS === 'ios'},push:true};
 true;`;
 
 type Msg =
@@ -40,6 +42,7 @@ type Msg =
   | { t: 'lock'; on: boolean }
   | { t: 'haptic' }
   | { t: 'push' }
+  | { t: 'apple' }
   | { t: 'termine'; items: { id: string; titel: string; text: string; at: string; go?: string }[] }
   | { t: 'ready' };
 
@@ -109,6 +112,21 @@ export default function App() {
         await SecureStore.setItemAsync(LOCK_KEY, m.on ? '1' : '0');
         setLockOn(m.on);
         send({ t: 'lock', on: m.on });
+      } else if (m.t === 'apple') {
+        if (!(await AppleAuthentication.isAvailableAsync())) { send({ t: 'apple', error: 'Mit Apple anmelden ist auf diesem Gerät nicht verfügbar.' }); return; }
+        const raw = Crypto.randomUUID() + Crypto.randomUUID();
+        const hashed = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, raw);
+        try {
+          const c = await AppleAuthentication.signInAsync({
+            requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
+            nonce: hashed,
+          });
+          if (!c.identityToken) { send({ t: 'apple', error: 'Apple hat keine Anmeldung zurückgegeben.' }); return; }
+          send({ t: 'apple', token: c.identityToken, nonce: raw, given: c.fullName?.givenName ?? '', family: c.fullName?.familyName ?? '', email: c.email ?? '' });
+        } catch (err: any) {
+          if (err?.code === 'ERR_REQUEST_CANCELED') send({ t: 'apple', cancel: true });
+          else send({ t: 'apple', error: String(err?.message ?? err) });
+        }
       } else if (m.t === 'push') {
         if (!Device.isDevice) { send({ t: 'push', error: 'Nur auf einem echten Gerät.' }); return; }
         let st = (await Notifications.getPermissionsAsync()).status;
