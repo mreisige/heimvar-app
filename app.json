@@ -3,7 +3,7 @@
     "name": "HEIMVAR",
     "slug": "heimvar",
     "owner": "reisige-gmbh",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -71,6 +71,23 @@
         {
           "color": "#A63A1F"
         }
+      ],
+      [
+        "expo-share-intent",
+        {
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsImageWithMaxCount": 5,
+            "NSExtensionActivationSupportsFileWithMaxCount": 5
+          },
+          "androidIntentFilters": [
+            "image/*",
+            "application/pdf"
+          ],
+          "androidMultiIntentFilters": [
+            "image/*",
+            "application/pdf"
+          ]
+        }
       ]
     ],
     "runtimeVersion": {
@@ -80,6 +97,7 @@
       "eas": {
         "projectId": "5b874e69-9268-475e-80d0-0904fcc0c5ee"
       }
-    }
+    },
+    "scheme": "heimvar"
   }
 }

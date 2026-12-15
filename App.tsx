@@ -20,6 +20,7 @@ import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
+import { useShareIntent } from 'expo-share-intent';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }) });
@@ -32,7 +33,7 @@ const BG = '#ffffff';
 
 // Wird vor dem Laden der Seite eingespielt: HEIMVAR weiß dann, dass es in der App läuft.
 const BRIDGE = `
-window.HEIMVAR_APP={platform:'${Platform.OS}',version:'1.0.1',apple:${Platform.OS === 'ios'},push:true};
+window.HEIMVAR_APP={platform:'${Platform.OS}',version:'1.0.2',apple:${Platform.OS === 'ios'},push:true};
 true;`;
 
 type Msg =
@@ -53,6 +54,26 @@ export default function App() {
   const [offline, setOffline] = useState(false);
   const [loading, setLoading] = useState(true);
   const [startIdx, setStartIdx] = useState(0);
+  const [webReady, setWebReady] = useState(false);
+  const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntent();
+
+  // Teilen-Menü: Fotos und PDFs, die aus anderen Apps an HEIMVAR geteilt werden, an die Web-App weitergeben
+  useEffect(() => {
+    if (!hasShareIntent || !webReady) return;
+    const files = (shareIntent?.files || []).slice(0, 5);
+    (async () => {
+      const out: { name: string; mime: string; b64: string }[] = [];
+      for (const f of files) {
+        if ((f.size || 0) > 15 * 1024 * 1024) continue;
+        try {
+          const b64 = await FS.readAsStringAsync(f.path, { encoding: FS.EncodingType.Base64 });
+          out.push({ name: f.fileName || 'datei', mime: f.mimeType || 'application/octet-stream', b64 });
+        } catch { /* Datei nicht lesbar */ }
+      }
+      if (out.length) send({ t: 'teilen', files: out });
+      resetShareIntent();
+    })();
+  }, [hasShareIntent, webReady]);
   const bg = useRef(0);
 
   const unlock = useCallback(async () => {
@@ -151,6 +172,7 @@ export default function App() {
       } else if (m.t === 'haptic') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } else if (m.t === 'ready') {
+        setWebReady(true);
         send({ t: 'lock', on: lockOn });
       }
     } catch (err) {
