@@ -1,0 +1,17 @@
+# HEIMVAR Protokoll
+
+Ablage im Repo:
+- App (iPhone-Huelle, Expo): Hauptordner
+- Web-App heimvar.de (Netlify-Projekt "heimvar", Upload per Zip): `web/`
+- Supabase-Funktionen (Projekt KONTOR, xdztrqhzbuvdvmqvfzha): `supabase/functions/`
+
+## 15.12.2026
+- Web: Knopf "Hochladen" mit KI-Erkennung (Beleg, Vertrag, Frist); Frage "Kündigen, behalten, später" vor Kündigungsfristen.
+- App 1.0.2 (Build 3): Teilen-Menü am iPhone (expo-share-intent), Commit 4d00f60. TestFlight, Gruppe "Freunde", zur Beta-Prüfung eingereicht.
+- App 1.0.1 (Build 2): Mit Apple anmelden, Commit 872151e.
+- Postfach belege@heimvar.de (IONOS Mail Basic) angelegt, Zugang als Supabase-Secrets FAM_IMAP_USER/FAM_IMAP_PASS.
+
+## 26.12.2026
+- Web-Quellen und Supabase-Funktionen erstmals ins Repo übernommen (vorher nur auf dem Arbeitsrechner). Stand entspricht dem Netlify-Deploy vom 15.12.2026.
+- Sicherungszweig: sicherung-1.0.2
+- Offen: Verträge-Inventur und Steuer-Sortierung zum Start am 01.01.2027.
