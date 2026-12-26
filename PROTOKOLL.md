@@ -15,3 +15,4 @@ Ablage im Repo:
 - Web-Quellen und Supabase-Funktionen erstmals ins Repo übernommen (vorher nur auf dem Arbeitsrechner). Stand entspricht dem Netlify-Deploy vom 15.12.2026.
 - Sicherungszweig: sicherung-1.0.2
 - Offen: Verträge-Inventur und Steuer-Sortierung zum Start am 01.01.2027.
+- Web: Verträge-Inventur (20 typische Verträge, Karte auf der Übersicht), Hinweis "Steuerpaket Vorjahr ist bereit" (Januar bis Mai), geschätzte Steuerermäßigung (Handwerker, haushaltsnahe Dienste) auf der Steuerseite. Netlify-Deploy 26.12.2026.

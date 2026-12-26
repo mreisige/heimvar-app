@@ -286,7 +286,7 @@ function rStart(){
   <button class="kpi" data-go="offen"><span>In 7 Tagen fällig</span><b class="num">${eur(sum(woche))}</b><span>${woche.length===1?"1 Beleg":woche.length+" Belege"}</span></button>
   <button class="kpi" data-go="bezahlt"><span>Noch abzulegen</span><b class="num">${ablegen.length}</b><span>Papier liegt noch</span></button></div>`;
   if(items.length||vertraege.length){const hh=haushalt(heute().slice(0,7),heute().slice(0,7),"");h+=`<button class="home-h" data-v="haushalt"><span><b>Ausgaben ${monName(heute().slice(0,7))}</b><small class="note" style="display:block">fest ${eur(hh.fix)}, variabel ${eur(hh.vari)}${profil.budget?", Budget "+eur(+profil.budget):""}</small></span><span class="big num" style="font-size:24px">${eur(hh.ges)}</span></button>`}
-  h+=kommtKarte();
+  h+=kommtKarte();h+=invKarte();h+=steuerKarte();
   if(!items.length)return h+`<div class="empty"><h2>So bleibt kein Beleg mehr liegen</h2><ol class="steps">
   <li><div><b>Sofort erfassen.</b> Unten auf die Kamera tippen, Rechnung fotografieren oder PDF wählen. HEIMVAR liest Absender, Betrag und Fälligkeit aus.</div></li>
   <li><div><b>Bezahlen und abhaken.</b> Die App zeigt, was wann fällig ist. IBAN und Verwendungszweck kopierst du mit einem Tipp.</div></li>
@@ -325,6 +325,7 @@ function rSteuer(){
   const ohneLohn=l.filter(b=>LOHN.includes(b.steuer)&&b.lohn==null).length;
   return `<h1>Steuer</h1><div class="bar" style="margin:16px 0"><select class="field" id="jahr" style="flex:0 1 140px" aria-label="Jahr">${jahre.map(j=>`<option ${j===jahr?"selected":""}>${j}</option>`).join("")}</select>
   <button class="btn" id="csv" ${l.length?"":"disabled"}>Liste fürs Steuerbüro</button><button class="btn" id="zip" ${l.length&&dl?"":"disabled"}>Steuerpaket mit Belegen</button></div>
+  ${(()=>{const e=ermaessigung(l);return e.sum?`<div class="kpis" style="margin-bottom:16px"><div class="kpi"><span>Steuerermäßigung geschätzt</span><b class="num">${eur(e.sum)}</b><span>direkt von der Steuer abgezogen</span></div><div class="kpi"><span>Handwerker</span><b class="num">${eur(e.hw)}</b><span>20 von 100 des Lohns, höchstens 1.200 €</span></div><div class="kpi"><span>Haushaltsnahe Dienste</span><b class="num">${eur(e.hd)}</b><span>20 von 100 des Lohns, höchstens 4.000 €</span></div></div>`:""})()}
   ${ohneLohn?`<div class="banner">Bei ${ohneLohn} Handwerker- oder Haushaltsrechnungen fehlt der Lohnanteil. Ohne ihn zählt für die Steuer nichts.</div>`:""}
   ${arten.length?`<div style="overflow-x:auto"><table><thead><tr><th>Art</th><th class="r">Belege</th><th class="r">Betrag</th><th class="r">Lohn</th></tr></thead><tbody>
   ${arten.map(r=>`<tr><td>${esc(r.a)}</td><td class="r num">${r.n}</td><td class="r num">${eur(r.s)}</td><td class="r num">${LOHN.includes(r.a)?eur(r.lohn):""}</td></tr>`).join("")}</tbody>
@@ -1289,6 +1290,57 @@ render();
     render();
   }catch(e){clearTimeout(ladeTimer);hinweis("Gespeichert wird nur in diesem Browser.")}
 })();
+
+/* ---------- Jahresstart 2027: Steuer-Ermaessigung, Steuerpaket-Hinweis, Vertraege-Inventur ---------- */
+function ermaessigung(l){
+  const lohn=a=>l.filter(b=>b.steuer===a&&b.zahlweg!=="Bar").reduce((s,b)=>s+(+b.lohn||0),0);
+  const hw=Math.min(1200,Math.round(lohn("Handwerkerleistung")*20)/100),hd=Math.min(4000,Math.round(lohn("Haushaltsnahe Dienstleistung")*20)/100);
+  return{hw,hd,sum:hw+hd};
+}
+function steuerKarte(){
+  const d=new Date(),vj=d.getFullYear()-1;if(d.getMonth()>4)return"";
+  const l=items.filter(b=>b.steuer&&b.steuer!=="Keine"&&jahrVon(b)===vj);if(!l.length)return"";
+  const e=ermaessigung(l);
+  return `<button class="home-h" id="stk" data-j="${vj}"><span><b>Steuerpaket ${vj} ist bereit</b><small class="note" style="display:block">${l.length} ${l.length===1?"Beleg":"Belege"} für die Steuer${e.sum?`, geschätzte Ermäßigung ${eur(e.sum)}`:""}. Antippen und ans Steuerbüro geben.</small></span><span class="note">›</span></button>`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest("#stk");if(!b)return;jahr=+b.dataset.j;view="steuer";render();scrollTo(0,0)});
+function invL(){return[
+ ["haft","Privathaftpflicht","Versicherung","jährlich"],["hausrat","Hausratversicherung","Versicherung","jährlich"],["gebaeude","Wohngebäudeversicherung","Versicherung","jährlich"],
+ ["kfz","Kfz-Versicherung","Versicherung","jährlich"],["recht","Rechtsschutz","Versicherung","jährlich"],["kranken","Kranken- oder Zahnzusatz","Versicherung","monatlich"],
+ ["leben","Leben, Risikoleben oder BU","Versicherung","monatlich"],["unfall","Unfallversicherung","Versicherung","jährlich"],
+ ["strom","Strom","Strom","monatlich"],["gas","Gas oder Fernwärme","Gas","monatlich"],["internet","Internet und Festnetz","Internet und Festnetz","monatlich"],
+ ["handy","Handyvertrag","Handy","monatlich"],["stream","Streaming (Netflix, Disney+, Prime)","Streaming und Musik","monatlich"],["musik","Musik (Spotify, Apple Music)","Streaming und Musik","monatlich"],
+ ["cloud","Cloud und Apps (iCloud, Microsoft 365)","Software und Apps","monatlich"],["zeitung","Zeitung oder Zeitschrift","Zeitung und Zeitschrift","monatlich"],
+ ["fitness","Fitnessstudio oder Verein","Fitness und Verein","monatlich"],["auto","Pannenhilfe, Leasing, Carsharing","Auto und Mobilität","jährlich"],
+ ["bank","Kreditkarte oder Kontogebühr","Bank und Karten","monatlich"],["rundfunk","Rundfunkbeitrag","Sonstiges","vierteljährlich"]]}
+function invStand(){
+  const st={...(profil.inv||{})};
+  const txt=v=>[v.anbieter,v.tarif,v.kategorie].join(" ").toLowerCase();
+  for(const [k,t,kat] of invL()){if(st[k])continue;
+    const w=t.toLowerCase().split(/[ ,()+-]+/).filter(x=>x.length>4);
+    if(vertraege.filter(aktiv).some(v=>w.some(x=>txt(v).includes(x))))st[k]="hab";}
+  return st;
+}
+function invKarte(){
+  if(profil.invAus)return"";const st=invStand(),n=invL().filter(([k])=>st[k]).length;if(n>=invL().length)return"";
+  return `<button class="home-h" id="invk"><span><b>Verträge-Inventur</b><small class="note" style="display:block">${n} von ${invL().length} geklärt. Einmal alle laufenden Verträge erfassen, dann erinnert HEIMVAR rechtzeitig vor jeder Kündigungsfrist.</small></span><span class="note">›</span></button>`;
+}
+function invDialog(){
+  const st=invStand(),n=invL().filter(([k])=>st[k]).length;
+  D.innerHTML=`<div class="dh"><h2>Verträge-Inventur</h2><button class="btn ghost" data-x>Schließen</button></div><div class="db">
+  <p class="note">${n} von ${invL().length} geklärt. Hast du so einen Vertrag, tipp auf „Habe ich“ und trag ihn ein. Am schnellsten geht es mit einem Foto oder PDF vom Vertrag, HEIMVAR liest Laufzeit und Frist selbst aus.</p>
+  <div class="list" style="margin-top:12px">${invL().map(([k,t])=>{const s=st[k];return `<div class="li" style="cursor:default;gap:8px;flex-wrap:wrap"><span>${esc(t)}<small>${s==="hab"?"erfasst":s==="nein"?"habe ich nicht":"noch offen"}</small></span>
+  <span class="bar" style="gap:6px">${s?`<button class="btn sm ghost" data-inv="${k}" data-s="">Ändern</button>`:`<button class="btn sm" data-inv="${k}" data-s="hab">Habe ich</button><button class="btn sm ghost" data-inv="${k}" data-s="nein">Nein</button>`}</span></div>`}).join("")}</div>
+  <div class="bar" style="margin-top:16px"><button class="btn sm ghost" id="invaus">Inventur ausblenden</button></div></div>`;
+  D.querySelector("[data-x]").onclick=zu;
+  D.querySelectorAll("[data-inv]").forEach(b=>b.onclick=async()=>{const k=b.dataset.inv,s=b.dataset.s,inv={...(profil.inv||{})};
+    if(s)inv[k]=s;else delete inv[k];await profilSpeichern({...profil,inv});
+    if(s==="hab"){const it=invL().find(x=>x[0]===k);zu();vFormular({id:crypto.randomUUID(),tarif:it[1],kategorie:it[2],intervall:it[3],zahlweg:"Lastschrift",verl:"auto12",frist:it[2]==="Versicherung"?3:1,fristEinheit:"Monate",status:"aktiv"});return}
+    invDialog()});
+  D.querySelector("#invaus").onclick=async()=>{await profilSpeichern({...profil,invAus:true});zu();render()};
+  if(!D.open)D.showModal();
+}
+document.addEventListener("click",e=>{if(e.target.closest("#invk"))invDialog()});
 }
 </script>
 </body>
