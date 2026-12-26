@@ -1064,7 +1064,7 @@ const ohneDatum=()=>vertraege.filter(v=>aktiv(v)&&+v.betrag&&!v.beginn&&!v.ende)
 function kommtKarte(){
   if(!vertraege.length&&!items.length)return"";
   const h=heute(),l=kommt(h,monatsEnde(h.slice(0,7))),n=kommt(plusM(h.slice(0,7)+"-01",1),monatsEnde(plusMon(h.slice(0,7),1)));
-  return `<button class="home-h" id="kommt"><span><b>Kommt noch bis Monatsende</b><small class="note" style="display:block">${l.length} ${l.length===1?"Zahlung":"Zahlungen"} aus Verträgen und Rechnungen. Nächster Monat: ${eur(n.reduce((s,x)=>s+x.betrag,0))}</small></span><span class="big num" style="font-size:24px">${eur(l.reduce((s,x)=>s+x.betrag,0))}</span></button>`;
+  return `<button class="home-h" id="kommt"><span><b>Kommt noch bis Monatsende</b><small class="note" style="display:block">${l.length} ${l.length===1?"Zahlung":"Zahlungen"} aus Verträgen und Rechnungen. Nächster Monat: ${eur(n.reduce((s,x)=>s+x.betrag,0))}</small></span><span class="big num" style="font-size:22px;flex:none">${eur(l.reduce((s,x)=>s+x.betrag,0))}</span></button>`;
 }
 function kommtDialog(){
   const h=heute(),m0=h.slice(0,7),m1=plusMon(m0,1);
@@ -1317,7 +1317,7 @@ function invStand(){
   const st={...(profil.inv||{})};
   const txt=v=>[v.anbieter,v.tarif,v.kategorie].join(" ").toLowerCase();
   for(const [k,t,kat] of invL()){if(st[k])continue;
-    const w=t.toLowerCase().split(/[ ,()+-]+/).filter(x=>x.length>4);
+    const w=t.toLowerCase().split(/[ ,()+-]+/).filter(x=>x.length>4&&!["versicherung","vertrag","oder","musik","apps"].includes(x));
     if(vertraege.filter(aktiv).some(v=>w.some(x=>txt(v).includes(x))))st[k]="hab";}
   return st;
 }
