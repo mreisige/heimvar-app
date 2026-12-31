@@ -22,3 +22,6 @@ Ablage im Repo:
 - App-Store-Seite: Texte, 5 iPhone- und 5 iPad-Bildschirmfotos, Kategorie Finanzen/Produktivität, Alter 4+, kostenlos, Datenschutzangaben veröffentlicht, Festlandchina ausgenommen
 - Prüfkonto pruefung@heimvar.de mit Haushalt "Familie Muster" (Beispieldaten)
 - Offen: Preis-Check für Verträge als Version 1.0.3
+- Preis-Check für Verträge live (heimvar.de, Commit bd7a42b): Knopf "Preis-Check" im Vertrag, KI sucht aktuelle Marktpreise im Netz (Funktion fam-ai, Aktion preischeck, über das Supabase-Dashboard veröffentlicht), Bewertung gut/mittel/teuer mit Ersparnis und Quellen
+- Neue Felder: Details zum Tarif, Bonus/Preisgarantie bis, Preiserhöhung ab und mitgeteilt am; Hinweis auf Sonderkündigungsrecht; Erinnerungen (Preis-Check 6 Wochen vor Kündigungsfrist, Bonus-Ende, Sonderkündigung)
+- Kein neuer App-Build nötig, die iPhone-App lädt heimvar.de
