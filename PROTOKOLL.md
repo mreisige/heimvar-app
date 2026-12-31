@@ -16,3 +16,9 @@ Ablage im Repo:
 - Sicherungszweig: sicherung-1.0.2
 - Offen: Verträge-Inventur und Steuer-Sortierung zum Start am 01.01.2027.
 - Web: Verträge-Inventur (20 typische Verträge, Karte auf der Übersicht), Hinweis "Steuerpaket Vorjahr ist bereit" (Januar bis Mai), geschätzte Steuerermäßigung (Handwerker, haushaltsnahe Dienste) auf der Steuerseite. Netlify-Deploy 26.12.2026.
+
+## 31.12.2026
+- HEIMVAR 1.0.2 (Build 3) im App Store zur Prüfung eingereicht, Status "Warten auf Prüfung"
+- App-Store-Seite: Texte, 5 iPhone- und 5 iPad-Bildschirmfotos, Kategorie Finanzen/Produktivität, Alter 4+, kostenlos, Datenschutzangaben veröffentlicht, Festlandchina ausgenommen
+- Prüfkonto pruefung@heimvar.de mit Haushalt "Familie Muster" (Beispieldaten)
+- Offen: Preis-Check für Verträge als Version 1.0.3
