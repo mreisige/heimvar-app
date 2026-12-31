@@ -39,6 +39,25 @@ async function claude(key: string, system: string, messages: unknown[], max_toke
   if (!r.ok) throw new Error(j?.error?.message ?? `Anthropic ${r.status}`);
   return (j.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
 }
+// Mit Websuche: liefert Text und die genutzten Quellen. Faellt bei Problemen mit der Suche auf null zurueck.
+async function claudeSuche(key: string, system: string, prompt: string) {
+  const messages: any[] = [{ role: "user", content: prompt }];
+  const quellen = new Map<string, string>();
+  let text = "";
+  for (let runde = 0; runde < 3; runde++) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: MODEL, max_tokens: 2000, system, messages, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 4, user_location: { type: "approximate", country: "DE" } }] }) });
+    const j = await r.json();
+    if (!r.ok) return null;
+    for (const c of j.content ?? []) {
+      if (c.type === "text") { text += c.text; for (const ci of c.citations ?? []) if (ci.url) quellen.set(ci.url, ci.title ?? ci.url); }
+      if (c.type === "web_search_tool_result" && Array.isArray(c.content)) for (const x of c.content.slice(0, 3)) if (x.url && quellen.size < 8 && !quellen.has(x.url)) quellen.set(x.url, x.title ?? x.url);
+    }
+    if (j.stop_reason !== "pause_turn") break;
+    messages.push({ role: "assistant", content: j.content });
+  }
+  return { text, quellen: [...quellen].slice(0, 5).map(([url, titel]) => ({ url, titel })) };
+}
 const jsonOf = (t: string) => { const m = t.match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; };
 const num = (x: unknown) => (x === null || x === undefined || x === "" || isNaN(Number(x))) ? null : Math.round(Number(x) * 100) / 100;
 const dat = (x: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(x ?? "")) ? String(x) : null;
@@ -145,6 +164,29 @@ Regeln: betrag ist der regelmäßige Beitrag brutto. ende ist das Ende der Minde
       const d = jsonOf(t);
       if (!d) return json({ error: "parse" }, 502, o);
       return json({ ok: true, json: d }, 200, o);
+    }
+
+    if (body.action === "preischeck") {
+      const v = body.vertrag ?? {};
+      const s = (x: unknown, n = 200) => String(x ?? "").replace(/[\r\n]+/g, " ").slice(0, n);
+      const daten = [`Kategorie: ${s(v.kategorie, 60)}`, `Anbieter: ${s(v.anbieter, 80)}`, `Tarif: ${s(v.tarif, 120) || "unbekannt"}`,
+        `Preis: ${num(v.betrag) ?? "unbekannt"} Euro ${s(v.intervall, 20)}, umgerechnet ${num(v.proMonat) ?? "?"} Euro im Monat`,
+        `Beginn: ${s(v.beginn, 10) || "unbekannt"}`, `Mindestlaufzeit bis: ${s(v.ende, 10) || "unbekannt"}`,
+        `Details zum Tarif: ${s(v.details, 400) || "keine"}`, v.bonusBis ? `Bonus oder Preisgarantie bis: ${s(v.bonusBis, 10)}` : "", v.fuer ? `Für: ${s(v.fuer, 60)}` : ""].filter(Boolean).join("\n");
+      const aufgabe = `Heute ist ${heute}. Bewerte für einen Privathaushalt in Deutschland, ob dieser laufende Vertrag preislich in Ordnung ist.
+${daten}
+Suche dafür im Netz nach aktuellen Preisen für vergleichbare Leistung in Deutschland (z. B. bei Strom und Gas aktuelle Neukundenpreise in Cent pro kWh und Grundpreis, bei Handy und Internet aktuelle Tarife mit ähnlichem Datenvolumen oder ähnlicher Geschwindigkeit, bei Versicherungen übliche Jahresbeiträge für ähnlichen Umfang). Nutze seriöse, aktuelle Quellen wie Verbraucherzentrale, Bundesnetzagentur, Stiftung Warentest, Finanztip oder Vergleichsportale. Rechne die mögliche Ersparnis pro Jahr nur aus, wenn die Daten dafür reichen.
+Antworte am Ende ausschließlich mit diesem JSON:
+{"bewertung":"gut|mittel|teuer|unklar","markt":"marktübliche Spanne in einem kurzen Satz mit Zahlen","ersparnis":Euro pro Jahr als Zahl oder 0,"text":"3 bis 5 kurze Sätze: Einordnung, worauf es ankommt, konkreter nächster Schritt (z. B. beim Anbieter nach Bestandskundenrabatt fragen oder vor dem Kündigungstermin wechseln)","fehlt":"welche Angabe für einen genaueren Vergleich fehlt, kurz, oder leer"}`;
+      const system = "Du prüfst private Verträge in Deutschland auf ihren Preis. Antworte auf Deutsch, sachlich und kurz. Keine Gedankenstriche. Keine Werbung für einzelne Anbieter, keine erfundenen Zahlen: wenn du nichts Verlässliches findest, bewertung=unklar. Du gibst eine Einschätzung, kein verbindliches Angebot und keine Rechtsberatung.";
+      let r = await claudeSuche(key, system, aufgabe);
+      let suche = true;
+      if (!r) { suche = false; r = { text: await claude(key, system, [{ role: "user", content: aufgabe.replace("Suche dafür im Netz nach", "Ordne grob anhand deines Wissens ein, nenne dabei keine Zahlen als aktuell, die du nicht sicher weißt:") }], 1200), quellen: [] }; }
+      const i = r.text.lastIndexOf('{"bewertung"');
+      const d = i >= 0 ? jsonOf(r.text.slice(i)) : jsonOf(r.text);
+      if (!d) return json({ error: "parse" }, 502, o);
+      const strip = (x: unknown, n: number) => String(x ?? "").replace(/[\u2013\u2014]/g, ",").slice(0, n);
+      return json({ ok: true, check: { bewertung: ["gut", "mittel", "teuer", "unklar"].includes(d.bewertung) ? d.bewertung : "unklar", markt: strip(d.markt, 300), ersparnis: Math.max(0, num(d.ersparnis) ?? 0), text: strip(d.text, 900), fehlt: strip(d.fehlt, 200), quellen: r.quellen, suche } }, 200, o);
     }
 
     if (body.action === "pruefen") {

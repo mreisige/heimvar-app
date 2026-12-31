@@ -576,6 +576,27 @@ const VKAT=["Handy","Internet und Festnetz","Strom","Gas","Wasser und Abfall","V
 const INT={"monatlich":1,"vierteljährlich":3,"halbjährlich":6,"jährlich":12};
 const VERL=[["jederzeit","jederzeit kündbar"],["monatlich","nach Mindestlaufzeit monatlich kündbar"],["auto12","verlängert sich um 12 Monate"],["auto1","verlängert sich um 1 Monat"],["ende","endet automatisch"]];
 const WECHSEL=["Handy","Internet und Festnetz","Strom","Gas","Versicherung","Bank und Karten"];
+const PDET={"Strom":"z. B. 3.500 kWh im Jahr, 34 Cent/kWh, Grundpreis 13 € im Monat","Gas":"z. B. 15.000 kWh im Jahr, 11 Cent/kWh, Grundpreis 12 € im Monat","Handy":"z. B. 20 GB, 5G, Allnet-Flat","Internet und Festnetz":"z. B. 250 Mbit/s, Glasfaser oder Kabel","Versicherung":"z. B. Privathaftpflicht Familie, 10 Mio. Deckung","Streaming und Musik":"z. B. Familienabo, HD, ohne Werbung","Fitness und Verein":"z. B. Premium, alle Studios","Bank und Karten":"z. B. Girokonto mit Kreditkarte","Auto und Mobilität":"z. B. Haftpflicht und Vollkasko, SF 12, 12.000 km im Jahr"};
+const PCL={gut:["Guter Preis","p-bezahlt"],mittel:["Im Mittelfeld","p-offen"],teuer:["Eher teuer","p-ueber"],unklar:["Nicht eindeutig","p-abgelegt"]};
+const ENERGIE=["Strom","Gas"],TK=["Handy","Internet und Festnetz"];
+function sonder(v){
+  if(!v.erhoehtAb||!aktiv(v))return null;
+  if(ENERGIE.includes(v.kategorie)){const bis=plusT(v.erhoehtAb,-1);return{bis,text:`Preiserhöhung ab ${dDE(v.erhoehtAb)}: Du kannst in der Regel bis zum Tag davor, also bis ${dDE(bis)}, außerordentlich kündigen.`}}
+  if(TK.includes(v.kategorie)){const m=v.erhoehtMitgeteilt,bis=m?plusM(m,3):v.erhoehtAb;return{bis,text:`Preiserhöhung ab ${dDE(v.erhoehtAb)}: Bei Handy und Internet kannst du in der Regel innerhalb von 3 Monaten nach der Mitteilung kündigen${m?", also bis "+dDE(bis):""}.`}}
+  return{bis:v.erhoehtAb,text:`Preiserhöhung ab ${dDE(v.erhoehtAb)}: Oft gibt es ein Sonderkündigungsrecht bis zum Inkrafttreten. Bitte in den Vertragsbedingungen nachsehen.`}
+}
+const checkFrisch=v=>!!(v.check&&v.check.datum&&tage(v.check.datum)>-60);
+function checkHtml(c){
+  const [lbl,cls]=PCL[c.bewertung]||PCL.unklar;
+  const q=(c.quellen||[]).filter(x=>/^https:\/\//i.test(x.url||""));
+  return `<div class="ask" style="margin-top:14px"><div class="bar" style="justify-content:space-between;flex-wrap:nowrap"><b>Preis-Check vom ${dDE(c.datum)}</b><span class="pill ${cls}">${lbl}</span></div>
+  ${c.markt?`<p class="note" style="margin:6px 0 0">Marktüblich: ${esc(c.markt)}</p>`:""}
+  ${c.ersparnis>0?`<p style="margin:8px 0 0"><b>Rund ${eur(c.ersparnis)} im Jahr</b> ließen sich vermutlich sparen.</p>`:""}
+  <p style="white-space:pre-line;margin:8px 0 0">${esc(c.text)}</p>
+  ${c.fehlt?`<p class="note" style="margin:8px 0 0">Für einen genaueren Vergleich fehlt: ${esc(c.fehlt)}. Unter „Bearbeiten“ bei „Details zum Tarif“ ergänzen.</p>`:""}
+  ${q.length?`<p class="note" style="margin:8px 0 0">Quellen: ${q.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc((x.titel||x.url).slice(0,60))}</a>`).join(", ")}</p>`:""}
+  <p class="note" style="margin:8px 0 0">${c.suche===false?"Grobe Einschätzung ohne aktuelle Netzsuche. ":"Einschätzung aus aktuellen Quellen im Netz, "}kein verbindliches Angebot. Zum Wechseln am besten ein Vergleichsportal nutzen.</p></div>`;
+}
 let vertraege=[],vcol=null,profRef=null,profil={};
 const plusM=(s,n)=>{const[y,m,d]=s.split("-").map(Number);const x=new Date(y,m-1+n,1);const last=new Date(x.getFullYear(),x.getMonth()+1,0).getDate();return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(Math.min(d,last))};
 const plusT=(s,n)=>{const[y,m,d]=s.split("-").map(Number);const x=new Date(y,m-1,d+n);return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate())};
@@ -614,6 +635,10 @@ function belegeZu(v){const a=(v.anbieter||"").toLowerCase().trim();if(a.length<3
 function tipps(){
   const out=[];const akt=vertraege.filter(aktiv);
   for(const v of akt){
+    const so=sonder(v);if(so&&tage(so.bis)>=0)out.push({v,t:so.text});
+    if(v.check&&v.check.bewertung==="teuer")out.push({v,t:`Preis-Check vom ${dDE(v.check.datum)}: eher teuer${v.check.ersparnis>0?", rund "+eur(v.check.ersparnis)+" im Jahr sparbar":""}.`});
+    if(v.bonusBis&&tage(v.bonusBis)>=0&&tage(v.bonusBis)<=60)out.push({v,t:`Bonus oder Preisgarantie endet am ${dDE(v.bonusBis)}. Jetzt Preis-Check machen.`});
+    {const t=termin(v);if(WECHSEL.includes(v.kategorie)&&t.bis&&!t.flex&&tage(t.bis)>=0&&tage(t.bis)<=60&&!behalten(v)&&!checkFrisch(v))out.push({v,t:`Kündigungsfrist ${dDE(t.bis)}. Vorher Preis-Check machen, dann weißt du, ob sich ein Wechsel lohnt.`})}
     const r=belegeZu(v)[0];
     if(r&&v.betrag!=null&&r.betrag!=null&&r.betrag>v.betrag*1.03&&(v.intervall==="monatlich"||INT[v.intervall]))out.push({v,t:`Letzte Rechnung ${eur(r.betrag)}, im Vertrag stehen ${eur(v.betrag)}. Preis gestiegen? Dann Sonderkündigungsrecht prüfen.`});
     if(v.kaum)out.push({v,t:"Als kaum genutzt markiert. Kündigen spart "+eur(proMonat(v)*12)+" im Jahr."});
@@ -682,6 +707,11 @@ function vFormular(v,f){
   ${feld("v-ende","Mindestlaufzeit bis",`<input class="field" type="date" id="v-ende" value="${esc(v.ende)}">`)}
   <div><label class="l" for="v-frist">Kündigungsfrist</label><div class="bar" style="flex-wrap:nowrap"><input class="field num" id="v-frist" inputmode="numeric" value="${esc(v.frist??"")}" style="flex:0 0 72px">${sel("v-fe",["Monate","Wochen","Tage"],v.fristEinheit||"Monate")}</div></div>
   ${feld("v-verl","Danach",`<select class="field" id="v-verl">${VERL.map(([k,t])=>`<option value="${k}" ${k===v.verl?"selected":""}>${t}</option>`).join("")}</select>`,1)}
+  <div class="w" style="margin-top:8px"><span class="l">Für den Preis-Check</span><p class="note" style="margin:0">Freiwillig. Je genauer, desto besser der Vergleich mit aktuellen Preisen.</p></div>
+  ${feld("v-det","Details zum Tarif",`<input class="field" id="v-det" value="${esc(v.details)}" placeholder="${esc(PDET[v.kategorie]||"z. B. Leistung, Umfang, Menge")}" autocomplete="off">`,1)}
+  ${feld("v-bonus","Bonus oder Preisgarantie bis",`<input class="field" type="date" id="v-bonus" value="${esc(v.bonusBis)}">`)}
+  ${feld("v-erh","Preiserhöhung ab",`<input class="field" type="date" id="v-erh" value="${esc(v.erhoehtAb)}">`)}
+  ${feld("v-erhm","Preiserhöhung mitgeteilt am",`<input class="field" type="date" id="v-erhm" value="${esc(v.erhoehtMitgeteilt)}">`)}
   ${feld("v-kdnr","Kundennummer",`<input class="field" id="v-kdnr" value="${esc(v.kundennr)}" autocomplete="off">`)}
   ${feld("v-vnr","Vertragsnummer",`<input class="field" id="v-vnr" value="${esc(v.vertragsnr)}" autocomplete="off">`)}
   <div class="w"><label class="l" for="v-login">Login (Benutzername oder E-Mail)</label><input class="field" id="v-login" value="${esc(v.login)}" autocomplete="off" autocapitalize="none"><p class="note" style="margin:4px 0 0">Passwörter bitte nicht hier, sondern im iPhone-Schlüsselbund speichern.</p></div>
@@ -694,6 +724,7 @@ function vFormular(v,f){
   </div></div><div class="df"><button class="btn main" id="vok">Speichern</button></div></form>`;
   D.querySelectorAll("[data-x]").forEach(x=>x.onclick=zu);
   D.querySelectorAll("#vseg button").forEach(x=>x.onclick=()=>{kaum=x.dataset.k==="1";D.querySelectorAll("#vseg button").forEach(y=>y.setAttribute("aria-pressed",y===x))});
+  $("#v-kat").addEventListener("change",()=>{$("#v-det").placeholder=PDET[$("#v-kat").value]||"z. B. Leistung, Umfang, Menge"});
   $("#file").onchange=e=>{const fl=[...e.target.files];e.target.value="";if(fl.length)waehle(fl)};
   D._lesen=vLesen;zeigeSeiten();
   $("#vfrm").onsubmit=async e=>{
@@ -701,7 +732,7 @@ function vFormular(v,f){
     const web=$("#v-web").value.trim();
     const n={...v,anbieter:$("#v-anb").value.trim(),tarif:$("#v-tarif").value.trim(),kategorie:$("#v-kat").value,fuer:$("#v-fuer").value.trim(),betrag:zahl($("#v-betrag").value),intervall:$("#v-int").value,zahlweg:$("#v-zw").value,
       beginn:$("#v-beginn").value,ende:$("#v-ende").value,frist:zahl($("#v-frist").value),fristEinheit:$("#v-fe").value,verl:$("#v-verl").value,kundennr:$("#v-kdnr").value.trim(),vertragsnr:$("#v-vnr").value.trim(),
-      login:$("#v-login").value.trim(),web:web&&!/^https?:\/\//i.test(web)?"https://"+web:web,mail:$("#v-mail").value.trim(),tel:$("#v-tel").value.trim(),adresse:$("#v-adr").value.trim(),kaum,notiz:$("#v-notiz").value.trim()};
+      login:$("#v-login").value.trim(),web:web&&!/^https?:\/\//i.test(web)?"https://"+web:web,mail:$("#v-mail").value.trim(),tel:$("#v-tel").value.trim(),adresse:$("#v-adr").value.trim(),kaum,notiz:$("#v-notiz").value.trim(),details:$("#v-det").value.trim(),bonusBis:$("#v-bonus").value,erhoehtAb:$("#v-erh").value,erhoehtMitgeteilt:$("#v-erhm").value};
     if(!n.anbieter){ai.className="ai warn";ai.textContent="Bitte den Anbieter eintragen.";$("#v-anb").focus();return}
     ok.disabled=true;
     for(const x of pg.filter(x=>x.file)){if(!assets)break;ai.className="ai";ai.textContent="Dokument wird hochgeladen…";try{const r=await assets.upload(x.file);x.id=r.id;x.typ=r.contentType||x.file.type;delete x.file}catch(err){ai.className="ai warn";ai.textContent="Hochladen hat nicht geklappt. Bitte noch einmal speichern.";ok.disabled=false;return}}
@@ -743,19 +774,21 @@ function vDetail(v){
   else if(t.bis&&!t.flex)box=`<div class="banner">Kündigen bis <b>${dDE(t.bis)}</b>, dann endet der Vertrag am ${dDE(t.ende)}. Danach ${VERL.find(x=>x[0]===v.verl)[1]}.</div>`;
   else if(t.flex)box=`<div class="banner">Jederzeit kündbar mit ${fristText(v)||"kurzer Frist"}. Frühestes Ende: ${dDE(t.ende)}.</div>`;
   else if(t.laeuftAus)box=`<div class="banner">Endet automatisch am ${dDE(t.laeuftAus)}. Keine Kündigung nötig.</div>`;
+  const so=sonder(v);if(so&&tage(so.bis)>=0&&!t.gekuendigt)box+=`<div class="banner">${esc(so.text)}</div>`;
+  if(v.bonusBis&&aktiv(v)&&!t.gekuendigt&&tage(v.bonusBis)>=-30)box+=`<div class="banner">${tage(v.bonusBis)>=0?`Bonus oder Preisgarantie endet am ${dDE(v.bonusBis)}.`:`Bonus oder Preisgarantie ist am ${dDE(v.bonusBis)} ausgelaufen.`} Danach wird es oft teurer, ein Preis-Check lohnt sich.</div>`;
   D.innerHTML=`<div class="dh"><h2 tabindex="-1" autofocus>${esc(v.anbieter)}</h2><button class="btn ghost" data-x>Schließen</button></div><div class="db">
   <div class="big">${eur(v.betrag)} <span class="note" style="font-family:var(--ft);font-size:16px">${esc(v.intervall)}</span></div>
   <p class="note" style="margin:2px 0 12px">${eur(proMonat(v))} im Monat, ${eur(proMonat(v)*12)} im Jahr</p>${box}
-  <dl class="dl">${zeile("Tarif",v.tarif)}${zeile("Kategorie",v.kategorie)}${zeile("Für",v.fuer)}${zeile("Zahlweg",v.zahlweg)}${v.beginn?`<dt>Beginn</dt><dd class="num">${dDE(v.beginn)}</dd>`:""}${v.ende?`<dt>Mindestlaufzeit bis</dt><dd class="num">${dDE(v.ende)}</dd>`:""}${zeile("Kündigungsfrist",fristText(v))}
+  <dl class="dl">${zeile("Tarif",v.tarif)}${zeile("Details",v.details)}${zeile("Kategorie",v.kategorie)}${zeile("Für",v.fuer)}${zeile("Zahlweg",v.zahlweg)}${v.beginn?`<dt>Beginn</dt><dd class="num">${dDE(v.beginn)}</dd>`:""}${v.ende?`<dt>Mindestlaufzeit bis</dt><dd class="num">${dDE(v.ende)}</dd>`:""}${zeile("Kündigungsfrist",fristText(v))}
   ${zeile("Kundennummer",v.kundennr,1)}${zeile("Vertragsnummer",v.vertragsnr,1)}${zeile("Login",v.login,1)}${zeile("Kündigung per Mail",v.mail,1)}${zeile("Hotline",v.tel,1)}</dl>
   ${v.adresse?`<p class="note" style="white-space:pre-line;margin:0 0 12px">${esc(v.adresse)}</p>`:""}
   ${/^https:\/\//i.test(v.web||"")?`<p><a class="btn sm" href="${esc(v.web)}" target="_blank" rel="noopener">Kundenportal öffnen</a></p>`:""}
   ${v.notiz?`<p>${esc(v.notiz)}</p>`:""}<span class="note" id="cp" aria-live="polite"></span>
   ${seiten(v).length?`<div class="bar" style="margin:12px 0">${seiten(v).map((x,i)=>`<a class="btn sm" href="${esc(B(x.id))}" target="_blank" rel="noopener">Dokument ${i+1}</a>`).join("")}</div>`:""}
   ${rg.length?`<div class="sec" style="margin-top:16px"><h2 style="font-size:18px">Rechnungen dazu</h2><div class="rows">${rg.map(b=>zeile2(b)).join("")}</div></div>`:""}
-  <div id="kibox"></div><div id="ask"></div></div>
+  <div id="kibox">${v.check?checkHtml(v.check):""}</div><div id="ask"></div></div>
   <div class="df">${t.gekuendigt?(v.bestaetigt?`<button class="btn main" id="vend">Vertrag beendet</button>`:`<button class="btn main" id="vbest">Bestätigung erhalten</button>`):v.status==="beendet"?`<button class="btn" id="vreakt">Wieder aktiv</button>`:`<button class="btn main" id="vkuend">Kündigen</button>`}
-  ${kVertrag(v)&&dl?`<button class="btn" id="vkal1">In den Kalender</button>`:""}<button class="btn" id="vedit">Bearbeiten</button>${sample&&aktiv(v)&&!t.gekuendigt?`<button class="btn" id="vki">Einschätzung holen</button>`:""}<button class="btn danger" id="vdel">Löschen</button></div>`;
+  ${kVertrag(v)&&dl?`<button class="btn" id="vkal1">In den Kalender</button>`:""}<button class="btn" id="vedit">Bearbeiten</button>${sample&&aktiv(v)&&!t.gekuendigt?`<button class="btn" id="vpc">${v.check?"Preis-Check erneuern":"Preis-Check"}</button>`:""}<button class="btn danger" id="vdel">Löschen</button></div>`;
   D.querySelectorAll("[data-x]").forEach(x=>x.onclick=zu);
   D.querySelectorAll("[data-copy]").forEach(x=>x.onclick=async()=>{try{await navigator.clipboard.writeText(x.dataset.copy);$("#cp").textContent="Kopiert."}catch(e){$("#cp").textContent=x.dataset.copy}});
   D.querySelectorAll("[data-id]").forEach(x=>x.onclick=()=>{const b=items.find(y=>y.id===x.dataset.id);b&&detail(b)});
@@ -766,13 +799,12 @@ function vDetail(v){
   const b=$("#vbest");if(b)b.onclick=async()=>{const vorher={...v};await vSpeichern({...v,bestaetigt:true});zu();toast("Bestätigung vermerkt.",null)};
   const en=$("#vend");if(en)en.onclick=async()=>{await vSpeichern({...v,status:"beendet"});zu();toast("Vertrag beendet.")};
   const re=$("#vreakt");if(re)re.onclick=async()=>{await vSpeichern({...v,status:"aktiv",gekuendigtAm:"",gekuendigtZum:"",bestaetigt:false});zu()};
-  const ki=$("#vki");if(ki)ki.onclick=async()=>{
-    ki.disabled=true;const box=$("#kibox");box.innerHTML=`<div class="ask"><b>Wird geprüft…</b><p id="kitext" style="white-space:pre-line;margin:6px 0 0"></p></div>`;box.scrollIntoView({block:"nearest"});
-    try{await sample(`Du hilfst einem Privatkunden in Deutschland, einen laufenden Vertrag zu bewerten. Daten: Kategorie ${v.kategorie}; Anbieter ${v.anbieter}; Tarif ${v.tarif||"unbekannt"}; Preis ${eur(v.betrag)} ${v.intervall}; Beginn ${dDE(v.beginn)||"unbekannt"}; Notiz ${v.notiz||"keine"}${v.kaum?"; wird kaum genutzt":""}.
-Gib eine kurze Einschaetzung auf Deutsch, hoechstens 6 Saetze: ob der Preis fuer diese Art Vertrag eher guenstig, ueblich oder teuer wirkt (als grobe Einordnung, ohne erfundene aktuelle Preise oder Anbieterangebote), worauf man beim Vergleichen achten sollte und ob ein Anruf beim Anbieter wegen eines Bestandskundenrabatts sinnvoll ist. Keine Gedankenstriche, keine Aufzaehlungszeichen, keine Werbung fuer bestimmte Anbieter.`,{onText:({text})=>{$("#kitext").textContent=text},cache:false});
-      box.querySelector("b").textContent="Einschätzung (ohne aktuelle Marktpreise)";
-    }catch(e){box.innerHTML=e.code==="not_granted"?"":`<p class="note">Die Prüfung hat nicht geklappt. Bitte später noch einmal.</p>`}
-    ki.disabled=false;
+  const pc=$("#vpc");if(pc)pc.onclick=async()=>{
+    pc.disabled=true;const box=$("#kibox");box.innerHTML=`<div class="ask" style="margin-top:14px"><b>Preis-Check läuft…</b><p class="note" style="margin:6px 0 0">HEIMVAR sucht aktuelle Preise für vergleichbare Verträge. Das dauert bis zu einer Minute.</p></div>`;box.scrollIntoView({block:"nearest"});
+    try{const c=await sample.preis({kategorie:v.kategorie,anbieter:v.anbieter,tarif:v.tarif,betrag:v.betrag,intervall:v.intervall,proMonat:Math.round(proMonat(v)*100)/100,beginn:v.beginn,ende:v.ende,details:v.details,bonusBis:v.bonusBis,fuer:v.fuer});
+      const chk={...c,datum:heute()};v.check=chk;await vSpeichern({...v,check:chk});box.innerHTML=checkHtml(chk);pc.textContent="Preis-Check erneuern";
+    }catch(e){box.innerHTML=e&&e.code==="not_granted"?"":`<p class="note" style="margin-top:14px">${e&&e.code==="rate_limited"?"Gerade zu viele Anfragen. Bitte in ein paar Minuten noch einmal.":"Der Preis-Check hat nicht geklappt. Bitte später noch einmal."}</p>`}
+    pc.disabled=false;
   };
   if(!D.open)D.showModal();
 }
@@ -900,8 +932,11 @@ const kGarantie=b=>b.garantie&&tage(b.garantie)>=0?{uid:"garantie-"+b.id,datum:b
 const behalten=v=>{const t=termin(v);return!!(t.bis&&v.behaltenBis===t.bis)};
 const kVertrag=v=>{const t=termin(v);if(!(t.bis&&!t.flex&&tage(t.bis)>=0)||behalten(v))return null;return{uid:"kuendigung-"+v.id,datum:t.bis,titel:`${v.anbieter}: kündigen oder behalten?`,text:`${eur(v.betrag)} ${v.intervall}. Letzter Tag zum Kündigen ${dDE(t.bis)}, sonst verlängert bis ${dDE(plusM(t.ende,v.verl==="auto12"?12:1))}. Tippen zum Entscheiden.`,alarm:[30,7],go:"kfrage-"+v.id}};
 const kSpaeter=v=>{const t=termin(v);return v.spaeter&&tage(v.spaeter)>=0&&t.bis&&!behalten(v)&&v.spaeter<=t.bis?{uid:"kspaeter-"+v.id,datum:v.spaeter,titel:`${v.anbieter}: kündigen oder behalten?`,text:`Du wolltest später entscheiden. Letzter Tag zum Kündigen ${dDE(t.bis)}.`,alarm:[0],go:"kfrage-"+v.id}:null};
+const kBonus=v=>v.bonusBis&&tage(v.bonusBis)>=0?{uid:"bonus-"+v.id,datum:v.bonusBis,titel:`${v.anbieter}: Bonus oder Preisgarantie endet`,text:"Danach wird es oft teurer. Preis-Check in HEIMVAR machen.",alarm:[42,14],go:"vertrag-"+v.id}:null;
+const kSonder=v=>{const s=sonder(v);return s&&tage(s.bis)>=0?{uid:"sonder-"+v.id,datum:s.bis,titel:`${v.anbieter}: Sonderkündigung läuft ab`,text:"Wegen der Preiserhöhung kannst du außerordentlich kündigen.",alarm:[14,3],go:"vertrag-"+v.id}:null};
+const kPreis=v=>{const t=termin(v);return WECHSEL.includes(v.kategorie)&&t.bis&&!t.flex&&tage(t.bis)>42&&!behalten(v)&&!checkFrisch(v)?{uid:"pcheck-"+v.id,datum:t.bis,titel:`${v.anbieter}: Zeit für den Preis-Check`,text:`Kündigungsfrist ${dDE(t.bis)}. Jetzt prüfen, ob sich ein Wechsel lohnt.`,alarm:[42],go:"vertrag-"+v.id}:null};
 const kFrist=f=>f.datum&&tage(f.datum)>=0?{uid:"frist-"+f.id,datum:f.datum,titel:`${f.art}${f.fuer?" "+f.fuer:""} ${f.wdh?"fällig":"läuft ab"}`,text:f.notiz||"",alarm:[+f.vorlauf||30,7]}:null;
-function alleTermine(){return[...items.filter(b=>["offen","ueber"].includes(status(b))).map(kBeleg),...items.map(kGarantie),...vertraege.filter(aktiv).map(kVertrag),...vertraege.filter(aktiv).map(kSpaeter),...fristen.map(kFrist)].filter(Boolean)}
+function alleTermine(){return[...items.filter(b=>["offen","ueber"].includes(status(b))).map(kBeleg),...items.map(kGarantie),...vertraege.filter(aktiv).map(kVertrag),...vertraege.filter(aktiv).map(kSpaeter),...vertraege.filter(aktiv).map(kBonus),...vertraege.filter(aktiv).map(kSonder),...vertraege.filter(aktiv).map(kPreis),...fristen.map(kFrist)].filter(Boolean)}
 
 /* ---------- Haushalt ---------- */
 let hMon=heute().slice(0,7),hModus="monat",hPers="";
@@ -1271,7 +1306,7 @@ addEventListener("dragover",e=>{if(e.dataTransfer.types.includes("Files"))e.prev
 addEventListener("drop",e=>{e.preventDefault();dz=0;document.body.classList.remove("drag");const f=[...e.dataTransfer.files];if(!f.length)return;if(D.open&&$("#file"))waehle(f);else if(!D.open)erkennen(f)});
 
 if(/^#(bank|notfall|vertraege|liste)$/.test(location.hash))view=location.hash.slice(1);
-function hashKfrage(){const m=location.hash.match(/^#kfrage-([\w-]+)$/);if(!m)return false;const tryOpen=(n)=>{const v=vertraege.find(x=>x.id===m[1]);if(v){view="vertraege";vTab="vertraege";render();kFrage(v);history.replaceState(null,"",location.pathname+location.search+"#vertraege")}else if(n<20)setTimeout(()=>tryOpen(n+1),500)};tryOpen(0);return true}
+function hashKfrage(){const m0=location.hash.match(/^#(kfrage|vertrag)-([\w-]+)$/);if(!m0)return false;const m=[m0[0],m0[2]],art=m0[1];const tryOpen=(n)=>{const v=vertraege.find(x=>x.id===m[1]);if(v){view="vertraege";vTab="vertraege";render();if(art==="vertrag")vDetail(v);else kFrage(v);history.replaceState(null,"",location.pathname+location.search+"#vertraege")}else if(n<20)setTimeout(()=>tryOpen(n+1),500)};tryOpen(0);return true}
 addEventListener("hashchange",()=>{if(hashKfrage())return;if(/^#(bank|notfall|vertraege|liste)$/.test(location.hash))geh(location.hash.slice(1))});
 setTimeout(hashKfrage,800);
 let ladeTimer=null;
