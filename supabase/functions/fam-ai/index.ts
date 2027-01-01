@@ -189,6 +189,53 @@ Antworte am Ende ausschließlich mit diesem JSON:
       return json({ ok: true, check: { bewertung: ["gut", "mittel", "teuer", "unklar"].includes(d.bewertung) ? d.bewertung : "unklar", markt: strip(d.markt, 300), ersparnis: Math.max(0, num(d.ersparnis) ?? 0), text: strip(d.text, 900), fehlt: strip(d.fehlt, 200), quellen: r.quellen, suche } }, 200, o);
     }
 
+    // Kontoauszug als PDF oder Foto: alle Buchungen auslesen
+    if (body.action === "kontoauszug") {
+      const dat0 = Array.isArray(body.dateien) ? body.dateien.slice(0, 3) : [];
+      const bl = dat0.filter((b: any) => typeof b?.data === "string" && b.data.length < 14_000_000 && /^(application\/pdf|image\/(jpeg|png|webp))$/.test(String(b?.typ)))
+        .map((b: any) => b.typ === "application/pdf" ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: b.data } } : { type: "image", source: { type: "base64", media_type: b.typ, data: b.data } });
+      if (!bl.length) return json({ error: "leer" }, 400, o);
+      const prompt = `Das ist ein Kontoauszug oder eine Umsatzliste (Bank, Kreditkarte oder PayPal) aus Deutschland. Lies ALLE einzelnen Buchungen aus, keine Salden und keine Zwischensummen. Heute ist ${heute}.
+Antworte nur mit kompaktem JSON ohne Leerzeichen: {"bank":"Name der Bank oder PayPal","iban":"IBAN des Kontos oder leer","b":[["JJJJ-MM-TT",-12.99,"Empfänger oder Auftraggeber","Verwendungszweck sehr kurz, höchstens 60 Zeichen","IBAN der Gegenseite oder leer"]]}
+Datum ist der Buchungstag. Betrag negativ bei Abbuchung/Ausgabe, positiv bei Gutschrift/Eingang. Höchstens 250 Buchungen.`;
+      const t = await claude(key, "Du liest Kontoauszüge exakt aus. Keine Buchung erfinden, keine auslassen. Antworte ausschließlich mit JSON.", [{ role: "user", content: [...bl, { type: "text", text: prompt }] }], 12000);
+      const d = jsonOf(t);
+      if (!d || !Array.isArray(d.b)) return json({ error: "parse" }, 502, o);
+      const s = (x: unknown, n: number) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+      const buchungen = d.b.filter((b: any) => Array.isArray(b)).map((b: any) => ({ datum: dat(b[0]), betrag: num(b[1]), name: s(b[2], 200), zweck: s(b[3], 300), iban: s(b[4], 40).replace(/\s/g, "") }))
+        .filter((b: any) => b.datum && b.betrag !== null && b.betrag !== 0).slice(0, 250);
+      return json({ ok: true, bank: s(d.bank, 80), iban: s(d.iban, 40).replace(/\s/g, ""), buchungen }, 200, o);
+    }
+
+    // CSV-Export einer Bank oder von PayPal: welche Spalte ist was
+    if (body.action === "csvmap") {
+      const kopf = (Array.isArray(body.kopf) ? body.kopf : []).slice(0, 60).map((x: unknown) => String(x ?? "").slice(0, 60));
+      const zeilen = (Array.isArray(body.zeilen) ? body.zeilen : []).slice(0, 8).map((z: any) => (Array.isArray(z) ? z : []).slice(0, 60).map((x: unknown) => String(x ?? "").slice(0, 80)));
+      if (!kopf.length) return json({ error: "leer" }, 400, o);
+      const prompt = `Spaltenköpfe (Index: Name):\n${kopf.map((k: string, i: number) => i + ": " + k).join("\n")}\nBeispielzeilen:\n${zeilen.map((z: string[]) => z.join(" | ")).join("\n")}
+Welche Spalte enthält was? Antworte nur mit JSON: {"quelle":"bank oder paypal oder kreditkarte","datum":Index,"datumFormat":"TT.MM.JJJJ oder JJJJ-MM-TT oder TT.MM.JJ oder MM/TT/JJJJ","betrag":Index oder null,"soll":Index oder null (nur wenn Ausgaben in eigener Spalte),"haben":Index oder null,"dezimal":", oder .","name":Index,"zweck":Index oder null,"iban":Index oder null,"status":Index oder null (nur PayPal, Spalte Status),"waehrung":Index oder null}
+Bei PayPal ist der Betrag die Spalte Brutto bzw. Gross.`;
+      const t = await claude(key, "Du erkennst den Aufbau von CSV-Kontoexporten deutscher Banken und von PayPal. Antworte ausschließlich mit JSON.", [{ role: "user", content: prompt }], 600);
+      const d = jsonOf(t);
+      if (!d) return json({ error: "parse" }, 502, o);
+      return json({ ok: true, map: d }, 200, o);
+    }
+
+    // Buchungen einordnen (Gehalt, Unterhalt, Miete, Lebensmittel ...)
+    if (body.action === "kategorien") {
+      const KT = ["Gehalt", "Unterhalt", "Kindergeld", "Rente", "Mieteinnahmen", "Erstattung", "Zinsen und Dividenden", "Sonstige Einnahmen", "Wohnen und Miete", "Energie und Wasser", "Lebensmittel", "Restaurant und Café", "Auto und Mobilität", "Versicherung", "Abos und Verträge", "Telefon und Internet", "Gesundheit", "Kinder und Schule", "Freizeit und Reisen", "Einkauf und Kleidung", "Haus und Garten", "Steuern und Gebühren", "Spenden", "Sparen und Anlegen", "Bargeld", "Umbuchung", "Sonstiges"];
+      const liste = (Array.isArray(body.buchungen) ? body.buchungen : []).slice(0, 150).map((b: any) => ({ i: Number(b.i), n: String(b.n ?? "").slice(0, 80), z: String(b.z ?? "").slice(0, 120), b: num(b.b) }));
+      if (!liste.length) return json({ ok: true, k: [] }, 200, o);
+      const prompt = `Ordne jede Buchung eines Privathaushalts genau einer Kategorie zu: ${KT.join(", ")}.
+Hinweise: Unterhalt (auch "Kindesunterhalt", "Trennungsunterhalt", "UH", Zahlungen vom oder an den Ex-Partner mit Vermerk Unterhalt) immer als "Unterhalt", egal ob Eingang oder Ausgang. Lohn, Gehalt, Bezüge als "Gehalt". Familienkasse als "Kindergeld". Überweisungen zwischen eigenen Konten, Kreditkartenabrechnung, PayPal-Aufladung als "Umbuchung". Geldautomat als "Bargeld". Supermärkte und Drogerien als "Lebensmittel".
+Buchungen (i | Name | Zweck | Betrag):\n${liste.map((b: any) => `${b.i} | ${b.n} | ${b.z} | ${b.b}`).join("\n")}
+Antworte nur mit JSON: {"k":[{"i":0,"k":"Kategorie"}]}`;
+      const t = await claude(key, "Du kategorisierst Kontobewegungen deutscher Privathaushalte. Antworte ausschließlich mit JSON.", [{ role: "user", content: prompt }], 4000);
+      const d = jsonOf(t);
+      const k = (d?.k ?? []).filter((x: any) => KT.includes(x?.k)).map((x: any) => ({ i: Number(x.i), k: x.k }));
+      return json({ ok: true, k, kategorien: KT }, 200, o);
+    }
+
     if (body.action === "adresse") {
       const v = body.vertrag ?? {};
       const s = (x: unknown, n = 200) => String(x ?? "").replace(/[\r\n]+/g, " ").slice(0, n);

@@ -95,12 +95,26 @@ async function hhLaden(){
   const {data:e}=await sb.from("fam_einladung").select("*").eq("haushalt_id",HV.hh);HV.einl=e||[];
 }
 HV.hhLaden=hhLaden;
+// Angaben je Person (Name, Anschrift) liegen unter einstellungen.profile[user_id], gemeinsame Einstellungen (Budget usw.) unter einstellungen.profil
+const EIGEN=["name","strasse","plzort","tel"];
 const profilDoc={
   _cb:null,
-  onSnapshot(cb){this._cb=cb;cb({exists:true,data:()=>({...((HV.row&&HV.row.einstellungen)||{}).profil,gemeinsam:true})});return()=>{}},
-  async set(p){const {gemeinsam,...rest}=p||{};const e={...((HV.row&&HV.row.einstellungen)||{}),profil:rest};
-    const {error}=await sb.from("fam_haushalt").update({einstellungen:e}).eq("id",HV.hh);if(error)throw error;HV.row.einstellungen=e}
+  daten(){const e=(HV.row&&HV.row.einstellungen)||{},g={...(e.profil||{})},mein=(e.profile||{})[HV.me];
+    if(mein){EIGEN.forEach(k=>delete g[k]);Object.assign(g,mein)}else if(HV.row&&HV.row.created_by!==HV.me)EIGEN.forEach(k=>delete g[k]);
+    return{...g,gemeinsam:true}},
+  onSnapshot(cb){this._cb=cb;cb({exists:true,data:()=>this.daten()});return()=>{}},
+  async set(p){const {gemeinsam,...rest}=p||{};const e0=(HV.row&&HV.row.einstellungen)||{};
+    const eigen={},gem={...(e0.profil||{})};for(const[k,v] of Object.entries(rest)){if(EIGEN.includes(k))eigen[k]=v;else gem[k]=v}
+    EIGEN.forEach(k=>delete gem[k]);
+    const e={...e0,profil:gem,profile:{...(e0.profile||{}),[HV.me]:{...((e0.profile||{})[HV.me]||{}),...eigen}}};
+    const {data,error}=await sb.from("fam_haushalt").update({einstellungen:e}).eq("id",HV.hh).select("id");
+    if(error)throw error;if(!data||!data.length)throw new Error("nicht gespeichert");HV.row.einstellungen=e}
 };
+// Haushalt: Name und Personen speichern, Mitglieder und Einladungen verwalten
+HV.hhSpeichern=async patch=>{const {data,error}=await sb.from("fam_haushalt").update(patch).eq("id",HV.hh).select("*");if(error)throw error;if(!data||!data.length)throw new Error("nicht gespeichert");HV.row=data[0];HV.pers=Array.isArray(data[0].personen)?data[0].personen:[]};
+HV.einladungWeg=async mail=>{const {error}=await sb.from("fam_einladung").delete().eq("haushalt_id",HV.hh).eq("email",mail);if(error)throw error;await hhLaden()};
+HV.mitgliedWeg=async uid=>{const {error}=await sb.rpc("fam_mitglied_entfernen",{p_user:uid});if(error)throw error;await hhLaden()};
+HV.binErsteller=()=>!!(HV.row&&HV.row.created_by===HV.me);
 const db={doc(p){if(p==="haushalt/main")return{async get(){return{exists:true}},async set(){},collection:sammlung};return profilDoc}};
 
 async function b64(bl){const u=new Uint8Array(await bl.arrayBuffer());let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
@@ -111,6 +125,7 @@ async function ki(body){
 }
 const sample=async(prompt,opts={})=>{const r=await ki({action:"pruefen",text:prompt});if(opts.onText)opts.onText({text:r.text||""});return r.text};
 sample.limits=async()=>({images:{maxCount:4}});
+HV.ki=ki;HV.b64=b64;
 sample.adresse=async v=>{const r=await ki({action:"adresse",vertrag:v});if(!r||!r.adresse)throw{code:"failed"};return r.adresse};
 sample.preis=async v=>{const r=await ki({action:"preischeck",vertrag:v});if(!r||!r.check)throw{code:"failed"};return r.check};
 sample.json=async(prompt,opts={})=>{const bilder=[];for(const bl of (opts.images||[]).slice(0,4))bilder.push({typ:bl.type||"image/jpeg",data:await b64(bl)});

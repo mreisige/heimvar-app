@@ -100,6 +100,7 @@ main{padding:40px 48px 64px}.top{display:none}
   <button class="nav" data-v="vertraege"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Verträge</button>
   <button class="nav pc" data-v="steuer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Steuer</button>
   <button class="nav pc" data-v="haushalt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-6"/></svg>Haushalt</button>
+  <button class="nav pc" data-v="bank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z"/></svg>Konten</button>
   <button class="nav mehr" data-v="mehr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18M3 12h18M3 17h18"/></svg>Mehr</button>
 </nav>
 <input type="file" id="cam" accept="image/*,application/pdf" multiple hidden>
@@ -150,7 +151,15 @@ tfoot td{font-weight:700;border-bottom:0}
 .home-h{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;border:1px solid var(--linie);border-radius:14px;background:var(--papier);padding:14px 16px;margin:-12px 0 28px;cursor:pointer;text-align:left}
 .list{display:grid;border-top:1px solid var(--linie)}
 .li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;padding:8px 4px;border:0;border-bottom:1px solid var(--linie);background:none;text-align:left;cursor:pointer;width:100%}
-.li:hover{background:var(--papier)}.li small{display:block;color:var(--muted);font-size:14px}
+.li:hover{background:var(--papier)}
+.avatar{flex:none;width:38px;height:38px;border-radius:50%;background:var(--sand);color:var(--klinker);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;letter-spacing:.02em}
+.person{display:flex;gap:12px;align-items:center;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:12px}
+.tile{display:flex;flex-direction:column;gap:6px;text-align:left;padding:16px;border:1px solid var(--linie);border-radius:14px;background:var(--surface);color:inherit;cursor:pointer;font:inherit}
+.tile:hover{border-color:var(--klinker)}.tile b{font-size:16px}.tile small{color:var(--muted);font-size:14px;line-height:1.4}
+.tile .ic{width:34px;height:34px;border-radius:10px;background:var(--papier);display:flex;align-items:center;justify-content:center;color:var(--klinker)}
+.kpi3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.kpi3>div{border:1px solid var(--linie);border-radius:14px;padding:12px}.kpi3 small{color:var(--muted);display:block;font-size:13px}.kpi3 b{font-size:20px}
+.barl{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--linie)}.barl>span:first-child{flex:0 0 42%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.barl i{display:block;height:8px;border-radius:4px;background:var(--klinker);opacity:.75}.barl .num{margin-left:auto;white-space:nowrap}.li small{display:block;color:var(--muted);font-size:14px}
 </style>
   <section id="v-start"></section>
   <section id="v-liste" hidden></section>
@@ -160,6 +169,7 @@ tfoot td{font-weight:700;border-bottom:0}
   <section id="v-mehr" hidden></section>
   <section id="v-notfall" hidden></section>
   <section id="v-bank" hidden></section>
+  <section id="v-import" hidden></section>
 </main>
 </div>
 
@@ -338,24 +348,29 @@ function rMehr(){
   const ord={};items.filter(b=>b.status==="abgelegt"&&b.ablage==="ordner").forEach(b=>{ord[b.ordner]=(ord[b.ordner]||0)+1});
   const dig=items.filter(b=>b.status==="abgelegt"&&b.ablage!=="ordner").length;
   const gar=items.filter(b=>b.garantie&&tage(b.garantie)>=0).sort((a,b)=>a.garantie<b.garantie?-1:1);
+  const li=(v,t,sm)=>`<button class="li" data-v="${v}"><span>${t}<small>${sm}</small></span><span class="note">›</span></button>`;
   return `<h1>Mehr</h1>
-  <div class="list" style="margin:20px 0 28px"><button class="li" data-v="haushalt"><span>Haushalt<small>Ausgaben je Monat und Jahr, Fixkosten, Budget</small></span><span class="note">›</span></button><button class="li" data-v="steuer"><span>Steuer<small>Steuerrelevante Belege je Jahr, Liste fürs Steuerbüro</small></span><span class="note">›</span></button><button class="li" data-v="bank"><span>Bank<small>Umsätze abrufen, Rechnungen automatisch abhaken, Abos finden</small></span><span class="note">›</span></button><button class="li" data-v="notfall"><span>Notfallordner<small>Was die Familie im Ernstfall wissen muss</small></span><span class="note">›</span></button></div>
-  ${mailHTML()}
-  <div class="sec"><h2>Ordner</h2><p class="note">Wo liegt welches Original? Antippen zeigt die Belege darin.</p><div class="list">
-  ${Object.keys(ord).sort().map(o=>`<button class="li" data-ord="${esc(o)}"><span>${esc(o)}</span><span class="note num">${ord[o]} ${ord[o]===1?"Beleg":"Belege"}</span></button>`).join("")}
-  <div class="li" style="cursor:default"><span>Nur digital<small>Papier entsorgt</small></span><span class="note num">${dig} Belege</span></div></div></div>
-  <div class="sec"><h2>Garantien</h2>${gar.length?`<div class="rows">${gar.map(b=>zeile(b)).join("")}</div>`:`<p class="note">Keine laufenden Garantien eingetragen.</p>`}</div>
-  <div class="sec"><h2>Daten</h2><p class="note">${col?"Eure Belege liegen verschlüsselt übertragen in eurem HEIMVAR-Konto. Sehen kann sie nur, wer zu eurem Haushalt gehört.":"Gerade wird nur in diesem Browser gespeichert."}</p>
-  <button class="btn" id="alle" ${items.length?"":"disabled"}>Alle Belege als Liste herunterladen</button></div>
-  ${dl?`<div class="sec"><h2>Kalender</h2><p class="note">Fälligkeiten, Kündigungsfristen, Garantien und Fristen als Termine mit Erinnerung. Am besten einmal alles exportieren und danach neue Termine direkt beim Eintrag hinzufügen, sonst können Termine doppelt im Kalender stehen.</p><button class="btn" id="allkal">Alle Termine in den Kalender</button></div>`:""}
+  <div class="list" style="margin:20px 0 28px">${li("import","Daten hinzufügen","Fotos, PDFs, Kontoauszüge, PayPal, Bank, E-Mail: alle Wege auf einen Blick")}${li("bank","Konten und Umsätze","Einnahmen und Ausgaben, Kontoauszüge, Bank verbinden, Abos finden")}${li("haushalt","Haushalt","Ausgaben je Monat und Jahr, Fixkosten, Budget")}${li("steuer","Steuer","Steuerrelevante Belege je Jahr, Paket fürs Steuerbüro")}${li("notfall","Notfallordner","Was die Familie im Ernstfall wissen muss")}</div>
+  ${profilHTML()}
   ${familieHTML()}
-  <form class="sec" id="pform"><h2>Meine Angaben</h2><p class="note">Für Kündigungsschreiben.</p><div class="grid">${feld("pm-name","Name",`<input class="field" id="pm-name" value="${esc(profil.name)}" autocomplete="name">`,1)}${feld("pm-str","Straße",`<input class="field" id="pm-str" value="${esc(profil.strasse)}">`)}${feld("pm-ort","PLZ und Ort",`<input class="field" id="pm-ort" value="${esc(profil.plzort)}">`)}</div><button class="btn" style="margin-top:12px">Speichern</button></form>
+  <div class="sec"><h2>Ablage</h2><p class="note">Wo liegt welches Original? Antippen zeigt die Belege darin.</p><div class="list">
+  ${Object.keys(ord).sort().map(o=>`<button class="li" data-ord="${esc(o)}"><span>${esc(o)}</span><span class="note num">${ord[o]} ${ord[o]===1?"Beleg":"Belege"}</span></button>`).join("")}
+  <div class="li" style="cursor:default"><span>Nur digital<small>Papier entsorgt</small></span><span class="note num">${dig} Belege</span></div></div>
+  <h3 style="margin:18px 0 6px;font-size:16px">Laufende Garantien</h3>${gar.length?`<div class="rows">${gar.map(b=>zeile(b)).join("")}</div>`:`<p class="note">Keine laufenden Garantien eingetragen.</p>`}</div>
+  ${dl?`<div class="sec"><h2>Kalender</h2><p class="note">Fälligkeiten, Kündigungsfristen, Garantien und Fristen als Termine mit Erinnerung. Am besten einmal alles exportieren und danach neue Termine direkt beim Eintrag hinzufügen, sonst stehen Termine doppelt im Kalender.</p><button class="btn" id="allkal">Alle Termine in den Kalender</button></div>`:""}
+  <div class="sec"><h2>Daten</h2><p class="note">${col?"Eure Daten werden verschlüsselt übertragen und liegen in eurem HEIMVAR-Konto. Sehen kann sie nur, wer zu eurem Haushalt gehört.":"Gerade wird nur in diesem Browser gespeichert."}</p>
+  <div class="bar"><button class="btn" id="alle" ${items.length?"":"disabled"}>Belege als Liste</button><button class="btn" id="allev" ${vertraege.length?"":"disabled"}>Verträge als Liste</button></div></div>
   ${sicherHTML()}`;
 }
+function profilHTML(){
+  const H=window.HV;
+  return `<form class="sec" id="pform"><h2>Meine Angaben</h2><p class="note">Nur für dich${H&&H.mail?" ("+esc(H.mail)+")":""}. Stehen als Absender in deinen Kündigungsschreiben.</p><div class="grid">${feld("pm-name","Vor- und Nachname",`<input class="field" id="pm-name" value="${esc(profil.name)}" autocomplete="name">`,1)}${feld("pm-str","Straße und Hausnummer",`<input class="field" id="pm-str" value="${esc(profil.strasse)}" autocomplete="street-address">`)}${feld("pm-ort","PLZ und Ort",`<input class="field" id="pm-ort" value="${esc(profil.plzort)}" placeholder="48429 Rheine">`)}${feld("pm-tel","Telefon (optional)",`<input class="field" id="pm-tel" type="tel" value="${esc(profil.tel)}" autocomplete="tel">`)}</div>
+  <div class="bar" style="margin-top:12px"><button class="btn main">Speichern</button><span class="note" id="pm-info" aria-live="polite"></span></div></form>`;
+}
 function render(){
-  for(const v of["start","liste","steuer","vertraege","haushalt","mehr","notfall","bank"])$("#v-"+v).hidden=v!==view;
-  $("#v-"+view).innerHTML=view==="start"?rStart():view==="liste"?rListe():view==="steuer"?rSteuer():view==="vertraege"?rVertraege():view==="haushalt"?rHaushalt():view==="notfall"?rNotfall():view==="bank"?rBank():rMehr();
-  document.querySelectorAll(".nav").forEach(n=>n.setAttribute("aria-current",n.dataset.v===view||((view==="steuer"||view==="haushalt")&&n.dataset.v==="mehr"&&innerWidth<900)?"page":"false"));
+  for(const v of["start","liste","steuer","vertraege","haushalt","mehr","notfall","bank","import"])$("#v-"+v).hidden=v!==view;
+  $("#v-"+view).innerHTML=view==="start"?rStart():view==="liste"?rListe():view==="steuer"?rSteuer():view==="vertraege"?rVertraege():view==="haushalt"?rHaushalt():view==="notfall"?rNotfall():view==="bank"?rBank():view==="import"?rImport():rMehr();
+  document.querySelectorAll(".nav").forEach(n=>n.setAttribute("aria-current",n.dataset.v===view||((view==="steuer"||view==="haushalt"||view==="bank"||view==="import")&&n.dataset.v==="mehr"&&innerWidth<900)?"page":"false"));
   if(view==="vertraege"){for(const id of["#vneu","#vneu2"]){const b=$(id);if(b)b.onclick=()=>vTab==="fristen"?fFormular():vFormular()}
     document.querySelectorAll("[data-vt]").forEach(x=>x.onclick=()=>{vTab=x.dataset.vt;render()});
     const vc=$("#vcheck");if(vc)vc.onclick=versCheck;const kt=$("#vkal");if(kt)kt.onclick=()=>kalender(vTab==="fristen"?fristen.map(kFrist).filter(Boolean):vertraege.filter(aktiv).map(kVertrag).filter(Boolean),vTab==="fristen"?"Fristen":"Kuendigungsfristen")}
@@ -367,7 +382,12 @@ function render(){
     document.querySelectorAll("#bset").forEach(x=>x.onclick=()=>{D.innerHTML=`<form id="bf"><div class="dh"><h2 tabindex="-1" autofocus>Monatsbudget</h2><button type="button" class="btn ghost" data-x>Abbrechen</button></div><div class="db"><p class="note" style="margin-top:0">Wie viel darf im Monat zusätzlich zu den festen Verträgen ausgegeben werden? Leer lassen zum Entfernen.</p><label class="l" for="bw">Budget variabel in €</label><input class="field num" id="bw" inputmode="decimal" value="${esc(komma(profil.budget))}"></div><div class="df"><button class="btn main">Speichern</button></div></form>`;D.querySelector("[data-x]").onclick=zu;$("#bf").onsubmit=async e=>{e.preventDefault();await profilSpeichern({...profil,budget:zahl($("#bw").value)});zu();render()};D.showModal()})}
   if(view==="liste"){const s=$("#suche");s.oninput=()=>{q=s.value;const p=s.selectionStart;render();const n=$("#suche");n.focus();n.setSelectionRange(p,p)};const x=$("#ordx");if(x)x.onclick=()=>{ordnerF="";render()}}
   if(view==="steuer"){$("#jahr").onchange=e=>{jahr=+e.target.value;render()};$("#zip").onclick=()=>steuerpaket(jahr);$("#csv").onclick=()=>csv(items.filter(b=>b.steuer&&b.steuer!=="Keine"&&jahrVon(b)===jahr),"Belege Steuer "+jahr)}
-  if(view==="mehr"){const ak=$("#allkal");if(ak)ak.onclick=()=>kalender(alleTermine(),"HEIMVAR Termine");familieEvents();sicherEvents();$("#alle").onclick=()=>csv(items,"HEIMVAR Belege");$("#pform").onsubmit=async e=>{e.preventDefault();await profilSpeichern({...profil,name:$("#pm-name").value.trim(),strasse:$("#pm-str").value.trim(),plzort:$("#pm-ort").value.trim()});toast("Angaben gespeichert.")}}
+  if(view==="mehr"){const ak=$("#allkal");if(ak)ak.onclick=()=>kalender(alleTermine(),"HEIMVAR Termine");familieEvents();sicherEvents();$("#alle").onclick=()=>csv(items,"HEIMVAR Belege");$("#allev").onclick=()=>vCsv();
+    $("#pform").onsubmit=async e=>{e.preventDefault();const info=$("#pm-info"),btn=e.target.querySelector("button");btn.disabled=true;info.textContent="Wird gespeichert…";
+      const ok=await profilSpeichern({...profil,name:$("#pm-name").value.trim(),strasse:$("#pm-str").value.trim(),plzort:$("#pm-ort").value.trim(),tel:$("#pm-tel").value.trim()},true);
+      btn.disabled=false;info.textContent=ok?"Gespeichert.":"Nicht gespeichert. Bitte Internetverbindung prüfen und noch einmal versuchen.";info.style.color=ok?"var(--pos)":"var(--err)"}}
+  if(view==="import")importEvents();
+  if(view==="bank")bankEvents();
 }
 function geh(v){view=v;render();window.scrollTo(0,0)}
 
@@ -1185,16 +1205,162 @@ function abos(){
     const gleich=bet.every(b=>Math.abs(b-avg)<=Math.max(1,avg*.15));return{name:l[0].name,n:m.size,betrag:Math.round(avg*100)/100,letzte:l[0].datum,gleich}})
    .filter(a=>a.n>=2&&a.gleich&&!bek.some(b=>b&&(a.name.toLowerCase().includes(b.split(" ")[0])||b.includes(a.name.toLowerCase().split(" ")[0])))).sort((a,b)=>b.betrag-a.betrag).slice(0,15);
 }
+/* ---------- Daten hinzufügen ---------- */
+const IC={foto:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',auszug:'<path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 19h4"/>',paypal:'<path d="M7 20l2-14h6a4 4 0 0 1 0 8h-4l-1 6z"/>',bank:'<path d="M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z"/>',mail:'<path d="M3 6h18v12H3z"/><path d="m3 7 9 6 9-6"/>',teilen:'<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/>',vertrag:'<path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>',notfall:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="M12 8v5M12 16h.01"/>'};
+const tile=(id,ic,t,sm)=>`<button class="tile" id="${id}"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${IC[ic]}</svg></span><b>${t}</b><small>${sm}</small></button>`;
+function rImport(){
+  return `<h1>Daten hinzufügen</h1><p class="note" style="margin-top:8px">HEIMVAR liest alles mit KI aus und sortiert es ein. Du musst nur noch kurz prüfen.</p>
+  <div class="sec"><h2>Belege und Verträge</h2><div class="tiles">
+  ${tile("im-foto","foto","Foto oder PDF","Rechnung, Quittung, Vertrag, Bescheid oder Police. HEIMVAR erkennt die Art und trägt Betrag, Fälligkeit und Laufzeit ein.")}
+  ${tile("im-mail","mail","Per E-Mail weiterleiten","Rechnungen aus dem Postfach an belege@heimvar.de weiterleiten, von der Adresse, mit der du angemeldet bist.")}
+  ${HV&&HV.app?tile("im-teilen","teilen","Aus anderen Apps teilen","In Mail, Fotos oder Dateien auf „Teilen“ tippen und HEIMVAR wählen."):""}
+  ${tile("im-inv","vertrag","Verträge-Inventur","Einmal alle laufenden Verträge durchgehen, von Haftpflicht bis Handy.")}</div></div>
+  <div class="sec"><h2>Konto und Umsätze</h2><div class="tiles">
+  ${tile("im-auszug","auszug","Kontoauszug hochladen","PDF, Foto oder CSV-Export von jeder Bank. HEIMVAR liest alle Buchungen aus und ordnet sie ein, auch Gehalt, Unterhalt und Kindergeld.")}
+  ${tile("im-paypal","paypal","PayPal","Aktivitäten als CSV aus PayPal herunterladen und hier hochladen. Anleitung inklusive.")}
+  ${tile("im-bank","bank","Bank verbinden","Umsätze automatisch und sicher abrufen, nur lesen. Freigabe mit TAN bei deiner Bank, bis 180 Tage.")}</div></div>
+  <div class="sec"><h2>Für den Ernstfall</h2><div class="tiles">${tile("im-notfall","notfall","Notfallordner","Ansprechpartner, Vollmachten, Versicherungen und wo was liegt.")}</div></div>
+  <input type="file" id="ka-file" accept=".pdf,.csv,.txt,application/pdf,text/csv,image/*" multiple hidden>`;
+}
+function importEvents(){
+  const on=(id,f)=>{const e=$("#"+id);if(e)e.onclick=f};
+  on("im-foto",()=>$("#cam").click());
+  on("im-mail",async()=>{try{await navigator.clipboard.writeText("belege@heimvar.de");toast("belege@heimvar.de kopiert. Jetzt Rechnung dorthin weiterleiten.")}catch(e){toast("Adresse: belege@heimvar.de")}});
+  on("im-teilen",()=>toast("In Mail, Fotos oder Dateien auf Teilen tippen und HEIMVAR wählen."));
+  on("im-inv",()=>{view="vertraege";vTab="vertraege";render();const b=$("#invk");if(b)b.click()});
+  on("im-notfall",()=>geh("notfall"));
+  on("im-bank",()=>{geh("bank");setTimeout(()=>{const b=$("#bconn");if(b)b.click()},300)});
+  on("im-auszug",()=>{kaQuelle="";$("#ka-file").click()});
+  on("im-paypal",paypalHilfe);
+  const f=$("#ka-file");if(f)f.onchange=e=>{const fl=[...e.target.files];e.target.value="";if(fl.length)kaImport(fl,kaQuelle)};
+}
+function paypalHilfe(){
+  D.innerHTML=`<div class="dh"><h2 tabindex="-1" autofocus>PayPal-Umsätze holen</h2><button class="btn ghost" data-x>Schließen</button></div><div class="db">
+  <ol style="padding-left:20px;line-height:1.6;margin-top:0"><li>Auf paypal.com anmelden (am besten am Computer).</li><li>Oben auf „Aktivitäten“, dann rechts auf das Download-Symbol bzw. „Berichte herunterladen“.</li><li>Zeitraum wählen, Format <b>CSV</b>, auf „Bericht erstellen“ und danach „Herunterladen“.</li><li>Die Datei hier hochladen.</li></ol>
+  <p class="note">HEIMVAR übernimmt nur abgeschlossene Zahlungen und erkennt, was über PayPal bezahlt wurde. Doppelte Buchungen werden übersprungen.</p></div>
+  <div class="df"><button class="btn main" id="pp-up">PayPal-CSV auswählen</button></div>`;
+  D.querySelector("[data-x]").onclick=zu;$("#pp-up").onclick=()=>{zu();kaQuelle="paypal";const f=$("#ka-file")||$("#ka-file2");f.click()};D.showModal();
+}
+
+/* ---------- Kontoauszug-Import ---------- */
+let kaQuelle="";
+function csvLesen(t){
+  t=t.replace(/^\ufeff/,"");const erste=t.split(/\r?\n/).find(z=>z.trim())||"";
+  const sep=[";","\t",","].map(c=>[c,(erste.match(new RegExp(c==="\t"?"\t":"\\"+c,"g"))||[]).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=[];let row=[],f="",q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===sep){row.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;row.push(f);f="";if(row.some(x=>x.trim()))rows.push(row);row=[]}else f+=c}
+  if(f||row.length){row.push(f);if(row.some(x=>x.trim()))rows.push(row)}
+  // Kopfzeile = erste Zeile mit mindestens 3 nicht leeren Feldern und einem Datums- oder Betragswort
+  let k=rows.findIndex(r=>r.filter(x=>x.trim()).length>=3&&r.some(x=>/datum|date|betrag|amount|brutto|gross|umsatz|buchung/i.test(x)));if(k<0)k=0;
+  return{kopf:rows[k]||[],daten:rows.slice(k+1).filter(r=>r.length>=3)};
+}
+function csvZahl(x,dez){x=String(x||"").replace(/[€\s]|EUR/gi,"");if(!x)return null;if(dez===","){x=x.replace(/\./g,"").replace(",",".")}else x=x.replace(/,/g,"");const n=parseFloat(x);return isFinite(n)?n:null}
+function csvDatum(x,fmt){x=String(x||"").trim();let m;
+  if((m=x.match(/^(\d{4})-(\d{2})-(\d{2})/)))return `${m[1]}-${m[2]}-${m[3]}`;
+  if(fmt&&/^MM/.test(fmt)&&(m=x.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/)))return `${m[3].length===2?"20"+m[3]:m[3]}-${pad(m[1])}-${pad(m[2])}`;
+  if((m=x.match(/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{2,4})/)))return `${m[3].length===2?"20"+m[3]:m[3]}-${pad(m[2])}-${pad(m[1])}`;return null}
+async function kaImport(files,quelle){
+  D.innerHTML=`<div class="dh"><h2 tabindex="-1" autofocus>Umsätze werden gelesen</h2></div><div class="db"><p class="note" id="ka-st" aria-live="polite">Datei wird geöffnet…</p></div>`;D.showModal();
+  const st=t=>{const e=$("#ka-st");if(e)e.textContent=t};
+  try{
+    let buchungen=[],iban="",bank="";
+    const csvs=files.filter(f=>/\.(csv|txt)$/i.test(f.name)||/csv|text\/plain/.test(f.type)),rest=files.filter(f=>!csvs.includes(f));
+    for(const f of csvs){
+      const txt=await lesenText(f);const {kopf,daten}=csvLesen(txt);if(!daten.length)continue;
+      st("Aufbau der Datei wird erkannt…");
+      const r=await HV.ki({action:"csvmap",kopf,zeilen:daten.slice(0,8)});const m=r.map||{};
+      if(m.quelle==="paypal")quelle="paypal";else if(!quelle)quelle=m.quelle==="kreditkarte"?"kreditkarte":"csv";
+      for(const z of daten){
+        if(m.status!=null&&z[m.status]&&!/abgeschlossen|completed|gutgeschrieben/i.test(z[m.status]))continue;
+        let b=m.betrag!=null?csvZahl(z[m.betrag],m.dezimal):null;
+        if(b==null&&(m.soll!=null||m.haben!=null)){const so=csvZahl(z[m.soll],m.dezimal)||0,ha=csvZahl(z[m.haben],m.dezimal)||0;b=ha?Math.abs(ha):so?-Math.abs(so):null}
+        const d=csvDatum(z[m.datum],m.datumFormat);if(!d||!b)continue;
+        buchungen.push({datum:d,betrag:Math.round(b*100)/100,name:String(z[m.name]||"").trim(),zweck:m.zweck!=null?String(z[m.zweck]||"").trim():"",iban:m.iban!=null?String(z[m.iban]||"").replace(/\s/g,""):""});
+      }
+    }
+    if(rest.length){
+      st("Kontoauszug wird gelesen. Das dauert je nach Länge bis zu zwei Minuten…");
+      const dateien=[];for(const f of rest.slice(0,3)){const typ=f.type==="application/pdf"||/\.pdf$/i.test(f.name)?"application/pdf":(f.type||"image/jpeg");dateien.push({typ,data:await HV.b64(f)})}
+      const r=await HV.ki({action:"kontoauszug",dateien});buchungen.push(...(r.buchungen||[]));iban=r.iban||"";bank=r.bank||"";if(!quelle)quelle=/paypal/i.test(bank)?"paypal":"pdf";
+    }
+    if(!buchungen.length){D.innerHTML=`<div class="dh"><h2>Keine Buchungen gefunden</h2><button class="btn ghost" data-x>Schließen</button></div><div class="db"><p class="note">In der Datei konnten keine Umsätze erkannt werden. Bitte einen Kontoauszug als PDF oder den CSV-Export aus dem Online-Banking nehmen.</p></div>`;D.querySelector("[data-x]").onclick=zu;return}
+    st(`${buchungen.length} Buchungen gefunden. Sie werden eingeordnet…`);
+    await kategorisieren(buchungen);
+    kaVorschau(buchungen,quelle||"pdf",iban,bank);
+  }catch(e){D.innerHTML=`<div class="dh"><h2>Das hat nicht geklappt</h2><button class="btn ghost" data-x>Schließen</button></div><div class="db"><p class="note">${e&&e.code==="rate_limited"?"Gerade zu viele Anfragen. Bitte in ein paar Minuten noch einmal.":"Die Datei konnte nicht gelesen werden. Bei sehr langen Auszügen hilft es, einen kürzeren Zeitraum zu nehmen oder den CSV-Export aus dem Online-Banking."}</p></div>`;D.querySelector("[data-x]").onclick=zu}
+}
+function lesenText(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{let t=String(r.result||"");if(/Ã¤|Ã¶|Ã¼|Ã\u009f/.test(t)===false&&/\ufffd/.test(t)){const r2=new FileReader();r2.onload=()=>ok(String(r2.result||""));r2.onerror=no;r2.readAsText(f,"windows-1252")}else ok(t)};r.onerror=no;r.readAsText(f,"utf-8")})}
+async function kategorisieren(liste){
+  const offen=liste.map((b,i)=>({b,i})).filter(x=>!x.b.kategorie);
+  for(let a=0;a<offen.length;a+=150){const teil=offen.slice(a,a+150);
+    try{const r=await HV.ki({action:"kategorien",buchungen:teil.map(x=>({i:x.i,n:x.b.name,z:x.b.zweck,b:x.b.betrag}))});for(const k of r.k||[]){if(liste[k.i])liste[k.i].kategorie=k.k}}catch(e){}}
+}
+const EINK=["Gehalt","Unterhalt","Kindergeld","Rente","Mieteinnahmen","Erstattung","Zinsen und Dividenden","Sonstige Einnahmen"];
+function summenNach(liste){const e={},a={};for(const b of liste){if(b.kategorie==="Umbuchung")continue;const k=b.kategorie||"Nicht eingeordnet";if(+b.betrag>0)e[k]=(e[k]||0)+ +b.betrag;else a[k]=(a[k]||0)-b.betrag}
+  const sort=o=>Object.entries(o).sort((x,y)=>y[1]-x[1]);return{ein:sort(e),aus:sort(a),summeEin:Object.values(e).reduce((x,y)=>x+y,0),summeAus:Object.values(a).reduce((x,y)=>x+y,0)}}
+function balken(liste,max){return liste.map(([k,v])=>`<div class="barl"><span>${esc(k)}</span><i style="width:${Math.max(3,Math.round(v/max*38))}%"></i><span class="num">${eur(v)}</span></div>`).join("")}
+function kaVorschau(buchungen,quelle,iban,bank){
+  const d=buchungen.map(b=>b.datum).sort(),S=summenNach(buchungen),max=Math.max(1,...S.ein.map(x=>x[1]),...S.aus.map(x=>x[1]));
+  const unt=buchungen.filter(b=>b.kategorie==="Unterhalt");
+  D.innerHTML=`<div class="dh"><h2 tabindex="-1" autofocus>${buchungen.length} Buchungen gefunden</h2><button class="btn ghost" data-x>Abbrechen</button></div><div class="db">
+  <p class="note" style="margin-top:0">${esc(bank||({paypal:"PayPal",csv:"CSV-Export",kreditkarte:"Kreditkarte"}[quelle]||"Kontoauszug"))}${iban?", Konto …"+esc(iban.slice(-4)):""}, ${dDE(d[0])} bis ${dDE(d[d.length-1])}</p>
+  <div class="kpi3"><div><small>Einnahmen</small><b class="num" style="color:var(--pos)">${eur(S.summeEin)}</b></div><div><small>Ausgaben</small><b class="num">${eur(S.summeAus)}</b></div><div><small>Saldo</small><b class="num">${eur(S.summeEin-S.summeAus)}</b></div></div>
+  ${unt.length?`<div class="banner" style="margin-top:12px">Unterhalt erkannt: ${unt.length} ${unt.length===1?"Buchung":"Buchungen"}, zusammen ${eur(unt.reduce((x,b)=>x+Math.abs(+b.betrag),0))}.</div>`:""}
+  ${S.ein.length?`<h3 style="margin:16px 0 4px;font-size:16px">Einnahmen</h3>${balken(S.ein,max)}`:""}
+  ${S.aus.length?`<h3 style="margin:16px 0 4px;font-size:16px">Ausgaben</h3>${balken(S.aus.slice(0,10),max)}`:""}
+  <details style="margin-top:14px"><summary class="note" style="cursor:pointer">Alle Buchungen ansehen</summary><div class="list" style="max-height:340px;overflow:auto">${buchungen.map(b=>`<div class="li" style="cursor:default"><span>${esc(b.name||"Ohne Namen")}<small>${dDE(b.datum)}, ${esc(b.kategorie||"nicht eingeordnet")}${b.zweck?", "+esc(b.zweck.slice(0,60)):""}</small></span><span class="num" style="color:${+b.betrag<0?"inherit":"var(--pos)"}">${eur(b.betrag)}</span></div>`).join("")}</div></details>
+  <p class="note">Bereits vorhandene Buchungen werden übersprungen. Passende offene Rechnungen werden automatisch als bezahlt abgehakt.</p></div>
+  <div class="df"><button class="btn main" id="ka-ok">Übernehmen</button></div>`;
+  D.querySelector("[data-x]").onclick=zu;
+  $("#ka-ok").onclick=async()=>{const b=$("#ka-ok");b.disabled=true;b.textContent="Wird gespeichert…";
+    try{const r=await fb({action:"import",quelle,iban,buchungen});zu();bank.geladen=false;if(HV.neuLaden)HV.neuLaden();geh("bank");
+      toast(`${r.neu} Buchungen übernommen${r.doppelt?", "+r.doppelt+" waren schon da":""}${r.bezahlt?", "+r.bezahlt+" Rechnungen abgehakt":""}.`)}
+    catch(e){b.disabled=false;b.textContent="Übernehmen";toast("Speichern hat nicht geklappt. Bitte noch einmal versuchen.")}};
+}
+
+/* ---------- Konten und Umsätze ---------- */
+let bMon=heute().slice(0,7),bKat="",bSuch="";
 function rBank(){
-  if(!bank.geladen){bankLaden();return `<h1>Bank</h1><p class="note">Wird geladen…</p>`}
-  const zu=bank.tx.filter(t=>t.beleg_id),ab=abos();
+  if(!bank.geladen){bankLaden();return `<h1>Konten und Umsätze</h1><p class="note">Wird geladen…</p>`}
+  const zu0=bank.tx.filter(t=>t.beleg_id),ab=abos();
   const linkH=bank.links.map(l=>{const t=l.valid_until?Math.round((new Date(l.valid_until)-new Date())/864e5):null;return `<div class="li" style="cursor:default"><span>${esc(l.aspsp||"Bank")}<small>${(l.accounts||[]).map(a=>"…"+esc(String(a.iban||"").slice(-4))).join(", ")}${l.last_sync?", abgerufen "+dDE(String(l.last_sync).slice(0,10)):""}${t!=null?(t<=7?`, <b style="color:var(--err)">Freigabe endet in ${t} Tagen</b>`:`, Freigabe noch ${t} Tage`):""}${l.last_error?`<br><span style="color:var(--warn)">${esc(l.last_error)}</span>`:""}</small></span><button class="btn sm" data-unlink="${esc(l.id)}">Trennen</button></div>`}).join("");
-  return `<h1>Bank</h1><p class="note" style="margin-top:8px">HEIMVAR liest eure Kontoumsätze (nur lesen, keine Überweisungen). Passende Rechnungen werden automatisch als bezahlt abgehakt, wiederkehrende Abbuchungen als mögliche Abos erkannt. Die Freigabe gibst du bei deiner Bank mit TAN, sie gilt bis zu 180 Tage.</p>
-  <div class="sec"><h2>Verbundene Konten</h2>${bank.links.length?`<div class="list">${linkH}</div>`:`<p class="note">Noch kein Konto verbunden.</p>`}
-  <div class="bar" style="margin-top:12px"><button class="btn main" id="bconn">${bank.links.length?"Weiteres Konto verbinden":"Konto verbinden"}</button>${bank.links.length?`<button class="btn" id="bsync">Jetzt abrufen</button>`:""}</div><div id="bbox" style="margin-top:12px"></div></div>
+  const imp={};bank.tx.filter(t=>!t.link_id).forEach(t=>{const k=(t.quelle||"pdf")+"|"+(t.konto_iban||"");(imp[k]||=[]).push(t)});
+  const QN={pdf:"Kontoauszug",csv:"CSV-Export",paypal:"PayPal",kreditkarte:"Kreditkarte"};
+  const mon=bank.tx.filter(t=>String(t.datum).slice(0,7)===bMon),S=summenNach(mon),max=Math.max(1,...S.ein.map(x=>x[1]),...S.aus.map(x=>x[1]));
+  const ohneK=bank.tx.filter(t=>!t.kategorie).length;
+  const monate=[...new Set(bank.tx.map(t=>String(t.datum).slice(0,7)))].sort().reverse();
+  const ML=m=>{const [y,mm]=m.split("-");return ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"][+mm-1]+" "+y};
+  const liste=bank.tx.filter(t=>(!bKat||(t.kategorie||"Nicht eingeordnet")===bKat)&&(!bSuch||(t.name+" "+t.zweck).toLowerCase().includes(bSuch.toLowerCase())));
+  const kats=[...new Set(bank.tx.map(t=>t.kategorie||"Nicht eingeordnet"))].sort();
+  return `<h1>Konten und Umsätze</h1><p class="note" style="margin-top:8px">Alle Einnahmen und Ausgaben an einem Ort: aus der Bankverbindung, aus hochgeladenen Kontoauszügen und von PayPal. Passende Rechnungen werden automatisch abgehakt, regelmäßige Abbuchungen als Abos erkannt.</p>
+  <div class="tiles">${tile("im-auszug","auszug","Kontoauszug hochladen","PDF, Foto oder CSV von jeder Bank")}${tile("im-paypal","paypal","PayPal","CSV aus PayPal hochladen")}${tile("bconn","bank",bank.links.length?"Weiteres Konto verbinden":"Bank verbinden","Automatisch abrufen, nur lesen")}</div>
+  <input type="file" id="ka-file" accept=".pdf,.csv,.txt,application/pdf,text/csv,image/*" multiple hidden><div id="bbox" style="margin-top:12px"></div>
+  ${bank.tx.length?`<div class="sec"><div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">${ML(bMon)}</h2><select class="field" id="bmon" style="width:auto;min-width:170px">${(monate.includes(bMon)?monate:[bMon,...monate]).map(m=>`<option value="${m}" ${m===bMon?"selected":""}>${ML(m)}</option>`).join("")}</select></div>
+    ${mon.length?`<div class="kpi3"><div><small>Einnahmen</small><b class="num" style="color:var(--pos)">${eur(S.summeEin)}</b></div><div><small>Ausgaben</small><b class="num">${eur(S.summeAus)}</b></div><div><small>Übrig</small><b class="num" style="color:${S.summeEin-S.summeAus<0?"var(--err)":"inherit"}">${eur(S.summeEin-S.summeAus)}</b></div></div>
+    ${S.ein.length?`<h3 style="margin:16px 0 4px;font-size:16px">Einnahmen</h3>${balken(S.ein,max)}`:""}${S.aus.length?`<h3 style="margin:16px 0 4px;font-size:16px">Ausgaben</h3>${balken(S.aus,max)}`:""}
+    <p class="note" style="margin-top:8px">Umbuchungen zwischen eigenen Konten sind nicht mitgezählt.</p>`:`<p class="note">Für diesen Monat liegen noch keine Umsätze vor.</p>`}
+    ${ohneK?`<div class="bar" style="margin-top:10px"><button class="btn sm" id="bkat">${ohneK} Umsätze automatisch einordnen</button></div>`:""}</div>`:""}
+  <div class="sec"><h2>Quellen</h2>${bank.links.length||Object.keys(imp).length?`<div class="list">${linkH}${Object.entries(imp).map(([k,l])=>{const [q,ib]=k.split("|"),ds=l.map(t=>t.datum).sort();return `<div class="li" style="cursor:default"><span>${esc(QN[q]||"Import")}${ib?" …"+esc(ib.slice(-4)):""}<small>${l.length} Buchungen, ${dDE(ds[0])} bis ${dDE(ds[ds.length-1])}</small></span><button class="btn sm" data-impweg="${esc(k)}">Entfernen</button></div>`}).join("")}</div>`:`<p class="note">Noch keine Umsätze. Kontoauszug hochladen oder Bank verbinden.</p>`}
+  ${bank.links.length?`<div class="bar" style="margin-top:12px"><button class="btn" id="bsync">Jetzt abrufen</button></div>`:""}</div>
   ${ab.length?`<div class="sec"><h2>Mögliche Abos und Verträge</h2><p class="note">Regelmäßige Abbuchungen, die noch nicht unter Verträge stehen.</p><div class="list">${ab.map((a,i)=>`<div class="li" style="cursor:default"><span>${esc(a.name)}<small>${a.n} Monate, zuletzt ${dDE(a.letzte)}</small></span><span style="display:flex;gap:8px;align-items:center"><span class="num">${eur(a.betrag)}</span><button class="btn sm" data-abo="${i}">Als Vertrag</button></span></div>`).join("")}</div></div>`:""}
-  ${zu.length?`<div class="sec"><h2>Automatisch abgehakt</h2><div class="list">${zu.slice(0,20).map(t=>{const b=items.find(x=>x.id===t.beleg_id);return `<button class="li" ${b?`data-id="${esc(b.id)}"`:""}><span>${esc(b?b.absender:t.name)}<small>bezahlt am ${dDE(t.datum)}</small></span><span class="num">${eur(Math.abs(t.betrag))}</span></button>`}).join("")}</div></div>`:""}
-  ${bank.tx.length?`<div class="sec"><h2>Letzte Umsätze</h2><div class="list">${bank.tx.slice(0,40).map(t=>`<div class="li" style="cursor:default"><span>${esc(t.name||"Ohne Namen")}<small>${dDE(t.datum)}${t.zweck?", "+esc(t.zweck.slice(0,70)):""}</small></span><span class="num" style="color:${+t.betrag<0?"inherit":"var(--pos)"}">${eur(t.betrag)}</span></div>`).join("")}</div></div>`:""}`;
+  ${zu0.length?`<div class="sec"><h2>Automatisch abgehakt</h2><div class="list">${zu0.slice(0,20).map(t=>{const b=items.find(x=>x.id===t.beleg_id);return `<button class="li" ${b?`data-id="${esc(b.id)}"`:""}><span>${esc(b?b.absender:t.name)}<small>bezahlt am ${dDE(t.datum)}</small></span><span class="num">${eur(Math.abs(t.betrag))}</span></button>`}).join("")}</div></div>`:""}
+  ${bank.tx.length?`<div class="sec"><h2>Umsätze</h2><div class="grid"><div><label class="l" for="bsuch">Suchen</label><input class="field" id="bsuch" value="${esc(bSuch)}" placeholder="Name oder Zweck" autocomplete="off"></div><div><label class="l" for="bkatf">Kategorie</label><select class="field" id="bkatf"><option value="">Alle</option>${kats.map(k=>`<option ${k===bKat?"selected":""}>${esc(k)}</option>`).join("")}</select></div></div>
+  <div class="list" style="margin-top:10px">${liste.slice(0,80).map(t=>`<div class="li" style="cursor:default"><span>${esc(t.name||"Ohne Namen")}<small>${dDE(t.datum)}${t.kategorie?", "+esc(t.kategorie):""}${t.zweck?", "+esc(t.zweck.slice(0,70)):""}</small></span><span class="num" style="color:${+t.betrag<0?"inherit":"var(--pos)"}">${eur(t.betrag)}</span></div>`).join("")}</div>${liste.length>80?`<p class="note">${liste.length-80} weitere, bitte Suche oder Kategorie nutzen.</p>`:""}</div>`:""}`;
+}
+function bankEvents(){
+  importEvents();
+  const m=$("#bmon");if(m)m.onchange=()=>{bMon=m.value;render()};
+  const k=$("#bkatf");if(k)k.onchange=()=>{bKat=k.value;render()};
+  const s=$("#bsuch");if(s)s.oninput=()=>{bSuch=s.value;const p=s.selectionStart;render();const n=$("#bsuch");n.focus();n.setSelectionRange(p,p)};
+  const bk=$("#bkat");if(bk)bk.onclick=async()=>{bk.disabled=true;bk.textContent="Wird eingeordnet…";const liste=bank.tx.filter(t=>!t.kategorie).slice(0,600);
+    await kategorisieren(liste);let n=0;for(const t of liste)if(t.kategorie){const {error}=await HV.sb.from("fam_bank_tx").update({kategorie:t.kategorie}).eq("id",t.id);if(!error)n++}
+    toast(n?`${n} Umsätze eingeordnet.`:"Das hat nicht geklappt. Bitte später noch einmal.");render()};
+  document.querySelectorAll("[data-impweg]").forEach(b=>b.onclick=async()=>{if(b.dataset.sicher!=="1"){b.dataset.sicher="1";b.textContent="Wirklich?";toast("Alle Buchungen aus diesem Import entfernen?");setTimeout(()=>{b.dataset.sicher="";b.textContent="Entfernen"},4000);return}
+    const [q,ib]=b.dataset.impweg.split("|");const ids=bank.tx.filter(t=>!t.link_id&&(t.quelle||"pdf")===q&&(t.konto_iban||"")===ib).map(t=>t.id);
+    for(let i=0;i<ids.length;i+=200){const {error}=await HV.sb.from("fam_bank_tx").delete().in("id",ids.slice(i,i+200));if(error){toast("Entfernen hat nicht geklappt.");return}}
+    bank.geladen=false;toast("Import entfernt.");render()});
 }
 document.addEventListener("click",async e=>{
   const c=e.target.closest("#bconn,#bsync,[data-unlink],[data-abo],[data-bank]");if(!c)return;
@@ -1215,25 +1381,77 @@ function confirmBox(btn,txt){if(btn.dataset.sicher==="1")return true;btn.dataset
 function mailHTML(){return `<div class="sec"><h2>Belege per E-Mail</h2><p class="note">Rechnung als PDF bekommen? Einfach weiterleiten an <b>belege@heimvar.de</b>. Wichtig: von der E-Mail-Adresse, mit der du bei HEIMVAR angemeldet bist. HEIMVAR liest sie aus und legt sie unter „Bitte prüfen“ ab.</p><div class="bar"><button class="btn sm" data-kopie="belege@heimvar.de">Adresse kopieren</button></div></div>`}
 
 /* ---------- Familie (HEIMVAR) ---------- */
+const ROLLE={erwachsen:"Erwachsen",selbststaendig:"Selbstständig",kind:"Kind",haushalt:"Gemeinsam"};
+const ini=n=>String(n||"?").trim().split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase();
+function famInfo(){
+  const H=window.HV,konto=p=>H.mit.find(m=>m.person===p.key);
+  const offen=H.einl.filter(e=>!(e.person&&H.mit.some(m=>m.person===e.person)));
+  const status=p=>{const k=konto(p);if(k)return k.user_id===H.me?["Du","p-bezahlt"]:["Hat Zugang","p-bezahlt"];if(offen.some(e=>e.person===p.key))return["Eingeladen","p-offen"];return p.rolle==="kind"||p.rolle==="haushalt"?null:["Ohne Zugang","p-abgelegt"]};
+  return{H,konto,offen,status};
+}
 function familieHTML(){
   const H=window.HV;if(!H||!H.hh)return"";
-  const konto=p=>H.mit.find(m=>m.person===p.key);
-  const rolle={erwachsen:"Erwachsen",selbststaendig:"Selbstständig",kind:"Kind"};
-  const offen=H.einl.filter(e=>!H.mit.some(m=>m.person===e.person));
-  return `<div class="sec"><h2>Familie</h2><p class="note">Alle mit eigenem Zugang sehen und bearbeiten dieselben Belege, Verträge und Fristen. Angemeldet als ${esc(H.mail)}.</p>
-  <div class="list" style="margin-top:10px">${H.pers.map(p=>`<div class="li" style="cursor:default"><span>${esc(p.name)}<small>${esc(rolle[p.rolle]||"")}${p.taetigkeit?", "+esc(p.taetigkeit):""}</small></span><span class="note">${konto(p)?(konto(p).user_id===H.me?"Du":"Hat Zugang"):offen.some(e=>e.person===p.key)?"Eingeladen":""}</span></div>`).join("")}</div>
-  <form id="einlad" style="margin-top:14px"><div class="grid">${feld("e-mail","E-Mail für die Einladung",`<input class="field" id="e-mail" type="email" required autocomplete="off" placeholder="name@beispiel.de">`,1)}${feld("e-pers","Wer ist das?",`<select class="field" id="e-pers">${H.pers.filter(p=>p.rolle!=="kind"&&!konto(p)).map(p=>`<option value="${esc(p.key)}">${esc(p.name)}</option>`).join("")}<option value="">Jemand anderes</option></select>`)}</div>
-  <div class="bar" style="margin-top:10px"><button class="btn">Einladen</button></div><p class="note" id="e-info" style="margin-top:8px">Danach auf heimvar.de mit genau dieser E-Mail ein Konto anlegen. Der Zugang zum Haushalt kommt dann automatisch.</p></form>
-  ${offen.length?`<p class="note" style="margin-top:10px">Offene Einladungen: ${offen.map(e=>esc(e.email)).join(", ")}</p>`:""}</div>`;
+  const {konto,offen,status}=famInfo();
+  const ohne=H.mit.filter(m=>!m.person||!H.pers.some(p=>p.key===m.person));
+  return `<div class="sec"><div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Haushalt${H.row&&H.row.name?" „"+esc(H.row.name)+"“":""}</h2><button class="btn sm ghost" id="hh-name">Umbenennen</button></div>
+  <p class="note">Alle mit Zugang sehen und bearbeiten dieselben Belege, Verträge und Fristen. Personen ohne Zugang, zum Beispiel Kinder, kannst du trotzdem Belegen und Verträgen zuordnen. Antippen zum Bearbeiten.</p>
+  <div class="list" style="margin-top:8px">${H.pers.map(p=>{const st=status(p);return `<button class="li" data-pers="${esc(p.key)}" ${p.rolle==="haushalt"?'style="cursor:default"':""}><span class="person"><span class="avatar">${p.rolle==="haushalt"?"⌂":esc(ini(p.name))}</span><span>${esc(p.name)}<small>${esc(ROLLE[p.rolle]||"")}${p.taetigkeit?", "+esc(p.taetigkeit):""}</small></span></span><span style="display:flex;gap:8px;align-items:center">${st?`<span class="pill ${st[1]}">${st[0]}</span>`:""}${p.rolle==="haushalt"?"":`<span class="note">›</span>`}</span></button>`}).join("")}
+  ${ohne.map(m=>`<div class="li" style="cursor:default"><span class="person"><span class="avatar">?</span><span>${m.user_id===H.me?"Du":"Weiteres Mitglied"}<small>Hat Zugang, noch keiner Person zugeordnet</small></span></span>${m.user_id!==H.me&&H.binErsteller()?`<button class="btn sm" data-mweg="${esc(m.user_id)}">Zugang entziehen</button>`:""}</div>`).join("")}</div>
+  <div class="bar" style="margin-top:12px"><button class="btn main" id="einl-neu">Jemanden einladen</button><button class="btn" id="pers-neu">Person ohne Zugang hinzufügen</button></div>
+  ${offen.length?`<h3 style="margin:18px 0 6px;font-size:16px">Offene Einladungen</h3><div class="list">${offen.map(e=>`<div class="li" style="cursor:default"><span>${esc(e.email)}<small>${e.person?"als "+esc((H.pers.find(p=>p.key===e.person)||{}).name||""):"ohne Zuordnung"}${e.created_at?", seit "+dDE(String(e.created_at).slice(0,10)):""}. Muss auf heimvar.de mit dieser E-Mail ein Konto anlegen.</small></span><button class="btn sm" data-einlweg="${esc(e.email)}">Zurückziehen</button></div>`).join("")}</div>`:""}</div>`;
+}
+function persDialog(p){
+  const H=window.HV,neu=!p,{konto}=famInfo(),k=p&&konto(p),ich=k&&k.user_id===H.me;
+  p=p||{key:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:"",rolle:"kind"};
+  D.innerHTML=`<form id="pdf"><div class="dh"><h2 tabindex="-1" autofocus>${neu?"Person hinzufügen":esc(p.name)}</h2><button type="button" class="btn ghost" data-x>Abbrechen</button></div><div class="db">
+  ${ich?`<p class="note" style="margin-top:0">Das bist du.</p>`:k?`<p class="note" style="margin-top:0">Hat einen eigenen Zugang.</p>`:""}
+  <div class="grid">${feld("pp-name","Name",`<input class="field" id="pp-name" required value="${esc(p.name)}" autocomplete="off">`,1)}
+  ${feld("pp-rolle","Rolle",`<select class="field" id="pp-rolle">${["erwachsen","selbststaendig","kind"].map(r=>`<option value="${r}" ${p.rolle===r?"selected":""}>${ROLLE[r]}</option>`).join("")}</select>`)}
+  ${feld("pp-tat","Tätigkeit (für die Steuer, optional)",`<input class="field" id="pp-tat" value="${esc(p.taetigkeit)}" placeholder="z. B. Angestellt, Bezirksleiterin">`)}</div>
+  <div id="pp-box" style="margin-top:14px"></div>
+  ${!neu&&!k&&p.key!=="ich"?`<button type="button" class="btn" id="pp-weg" style="color:var(--err);margin-top:6px">Person entfernen</button>`:""}
+  ${k&&!ich&&H.binErsteller()?`<button type="button" class="btn" id="pp-zug" style="color:var(--err);margin-top:6px">Zugang entziehen</button>`:""}
+  </div><div class="df"><button class="btn main">Speichern</button></div></form>`;
+  D.querySelector("[data-x]").onclick=zu;
+  const fehler=x=>toast(x&&/nur_ersteller/.test(x.message||"")?"Nur wer den Haushalt angelegt hat, kann Zugänge entziehen.":"Das hat nicht geklappt. Bitte noch einmal versuchen.");
+  $("#pdf").onsubmit=async e=>{e.preventDefault();const n={...p,name:$("#pp-name").value.trim(),rolle:$("#pp-rolle").value,taetigkeit:$("#pp-tat").value.trim()};if(!n.name)return;
+    const liste=neu?[...H.pers,n]:H.pers.map(x=>x.key===p.key?n:x);
+    try{await H.hhSpeichern({personen:liste});zu();render();toast(neu?"Person hinzugefügt.":"Gespeichert.")}catch(x){fehler(x)}};
+  const w=$("#pp-weg");if(w)w.onclick=()=>{$("#pp-box").innerHTML=`<div class="ask"><b>${esc(p.name)} entfernen?</b><p class="note" style="margin:4px 0 10px">Belege, Verträge und Fristen bleiben erhalten, nur die Zuordnung zu ${esc(p.name)} entfällt.</p><div class="bar"><button type="button" class="btn" id="pp-ja" style="background:var(--err);color:#fff;border-color:var(--err)">Entfernen</button><button type="button" class="btn" id="pp-nein">Abbrechen</button></div></div>`;
+    $("#pp-nein").onclick=()=>{$("#pp-box").innerHTML=""};$("#pp-ja").onclick=async()=>{try{await H.hhSpeichern({personen:H.pers.filter(x=>x.key!==p.key)});zu();render();toast("Entfernt.")}catch(x){fehler(x)}}};
+  const z=$("#pp-zug");if(z)z.onclick=()=>{$("#pp-box").innerHTML=`<div class="ask"><b>Zugang von ${esc(p.name)} entziehen?</b><p class="note" style="margin:4px 0 10px">${esc(p.name)} sieht den Haushalt danach nicht mehr. Die gemeinsamen Daten bleiben bei euch. Du kannst später neu einladen.</p><div class="bar"><button type="button" class="btn" id="pz-ja" style="background:var(--err);color:#fff;border-color:var(--err)">Zugang entziehen</button><button type="button" class="btn" id="pz-nein">Abbrechen</button></div></div>`;
+    $("#pz-nein").onclick=()=>{$("#pp-box").innerHTML=""};$("#pz-ja").onclick=async()=>{try{await H.mitgliedWeg(k.user_id);zu();render();toast("Zugang entzogen.")}catch(x){fehler(x)}}};
+  D.showModal();
+}
+function einladDialog(){
+  const H=window.HV,{konto}=famInfo(),frei=H.pers.filter(p=>p.rolle!=="kind"&&p.rolle!=="haushalt"&&!konto(p));
+  D.innerHTML=`<form id="edf"><div class="dh"><h2 tabindex="-1" autofocus>Jemanden einladen</h2><button type="button" class="btn ghost" data-x>Abbrechen</button></div><div class="db">
+  <p class="note" style="margin-top:0">Die Person bekommt Zugang zu allen Belegen, Verträgen und Fristen dieses Haushalts.</p>
+  <div class="grid">${feld("e-mail","E-Mail",`<input class="field" id="e-mail" type="email" required autocomplete="off" placeholder="name@beispiel.de">`,1)}
+  ${feld("e-pers","Wer ist das?",`<select class="field" id="e-pers">${frei.map(p=>`<option value="${esc(p.key)}">${esc(p.name)}</option>`).join("")}<option value="">Neue Person</option></select>`)}
+  <div id="e-neu" ${frei.length?"hidden":""}>${feld("e-name","Name",`<input class="field" id="e-name" autocomplete="off">`)}</div></div>
+  <div class="ask" style="margin-top:14px"><b>So geht es weiter</b><p class="note" style="margin:4px 0 0">Die Person öffnet heimvar.de oder die HEIMVAR-App und legt mit genau dieser E-Mail ein Konto an. Der Zugang zum Haushalt kommt dann automatisch.</p></div>
+  <p class="note" id="e-info" aria-live="polite"></p></div><div class="df"><button class="btn main">Einladen</button></div></form>`;
+  D.querySelector("[data-x]").onclick=zu;
+  $("#e-pers").onchange=()=>{$("#e-neu").hidden=!!$("#e-pers").value};
+  $("#edf").onsubmit=async e=>{e.preventDefault();const mail=$("#e-mail").value.trim().toLowerCase(),info=$("#e-info");let person=$("#e-pers").value||null;
+    if(H.einl.some(x=>x.email.toLowerCase()===mail)){info.textContent="Diese E-Mail ist schon eingeladen.";return}
+    try{if(!person){const name=$("#e-name").value.trim();if(!name){info.textContent="Bitte einen Namen eintragen.";return}person="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await H.hhSpeichern({personen:[...H.pers,{key:person,name,rolle:"erwachsen"}]})}
+      const {error}=await H.sb.from("fam_einladung").insert({haushalt_id:H.hh,email:mail,person,created_by:H.me});if(error)throw error;
+      await H.hhLaden();zu();render();toast("Eingeladen. Jetzt mit "+mail+" ein Konto anlegen.")}catch(x){info.textContent="Die Einladung hat nicht geklappt. Bitte noch einmal versuchen."}};
+  D.showModal();
 }
 function familieEvents(){
-  const ab=$("#abmelden");if(ab)ab.onclick=()=>HV.abmelden();
-  const f=$("#einlad");if(!f)return;
-  f.onsubmit=async e=>{e.preventDefault();const mail=$("#e-mail").value.trim().toLowerCase(),person=$("#e-pers").value||null,info=$("#e-info");
-    if(HV.einl.some(x=>x.email.toLowerCase()===mail)){info.textContent="Diese E-Mail ist schon eingeladen.";return}
-    const {error}=await HV.sb.from("fam_einladung").insert({haushalt_id:HV.hh,email:mail,person,created_by:HV.me});
-    if(error){info.textContent="Die Einladung hat nicht geklappt. Bitte später noch einmal.";return}
-    await HV.hhLaden();render();toast("Eingeladen. Jetzt auf heimvar.de mit "+mail+" ein Konto anlegen.")};
+  const H=window.HV;if(!H||!H.hh)return;
+  document.querySelectorAll("[data-pers]").forEach(b=>b.onclick=()=>{const p=H.pers.find(x=>x.key===b.dataset.pers);if(p&&p.rolle!=="haushalt")persDialog(p)});
+  const pn=$("#pers-neu");if(pn)pn.onclick=()=>persDialog(null);
+  const en=$("#einl-neu");if(en)en.onclick=einladDialog;
+  document.querySelectorAll("[data-einlweg]").forEach(b=>b.onclick=async()=>{if(b.dataset.sicher!=="1"){b.dataset.sicher="1";b.textContent="Wirklich?";setTimeout(()=>{b.dataset.sicher="";b.textContent="Zurückziehen"},4000);return}
+    try{await H.einladungWeg(b.dataset.einlweg);render();toast("Einladung zurückgezogen.")}catch(x){toast("Das hat nicht geklappt.")}});
+  document.querySelectorAll("[data-mweg]").forEach(b=>b.onclick=async()=>{if(b.dataset.sicher!=="1"){b.dataset.sicher="1";b.textContent="Wirklich?";setTimeout(()=>{b.dataset.sicher="";b.textContent="Zugang entziehen"},4000);return}
+    try{await H.mitgliedWeg(b.dataset.mweg);render();toast("Zugang entzogen.")}catch(x){toast("Das hat nicht geklappt.")}});
+  const hn=$("#hh-name");if(hn)hn.onclick=()=>{D.innerHTML=`<form id="hnf"><div class="dh"><h2 tabindex="-1" autofocus>Haushalt umbenennen</h2><button type="button" class="btn ghost" data-x>Abbrechen</button></div><div class="db">${feld("hn","Name",`<input class="field" id="hn" value="${esc(H.row.name||"")}" placeholder="z. B. Familie Reisige">`)}</div><div class="df"><button class="btn main">Speichern</button></div></form>`;
+    D.querySelector("[data-x]").onclick=zu;$("#hnf").onsubmit=async e=>{e.preventDefault();try{await H.hhSpeichern({name:$("#hn").value.trim()||"Familie"});zu();render();toast("Gespeichert.")}catch(x){toast("Das hat nicht geklappt.")}};D.showModal()};
 }
 window.__hvNeu=()=>{if(!D.open)render()};window.__hvDaten=()=>termineSenden();
 
@@ -1249,7 +1467,9 @@ function verbinde(){
   unsub.push(fcol.onSnapshot(s=>{fristen=s.docs.map(x=>({...x.data(),id:x.id}));render()},()=>{}));
   ncol=base.collection("notfall");unsub.push(ncol.onSnapshot(s=>{notfall=s.docs[0]?{...s.docs[0].data(),id:s.docs[0].id}:null;if(view==="notfall"&&!nfEdit)render()},()=>{}));
 }
-async function profilSpeichern(p){profil=p;if(profRef){try{await profRef.set(profil)}catch(e){}}else{try{localStorage.setItem("belege_profil",JSON.stringify(profil))}catch(e){}}}
+async function profilSpeichern(p,still){const alt=profil;profil=p;if(profRef){try{await profRef.set(profil);return true}catch(e){profil=alt;if(!still)toast("Konnte nicht gespeichert werden. Bitte noch einmal versuchen.");return false}}else{try{localStorage.setItem("belege_profil",JSON.stringify(profil))}catch(e){}return true}}
+function vCsv(){const k=["anbieter","tarif","kategorie","betrag","intervall","beginn","ende","frist","fristEinheit","kundennr","vertragsnr","status","fuer"];const z=[k.join(";"),...vertraege.map(v=>k.map(x=>'"'+String(v[x]??"").replace(/"/g,'""')+'"').join(";"))].join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+z],{type:"text/csv"}));a.download="HEIMVAR Vertraege.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 async function teilen(an){
   const box=$("#teilbox");
   if(!an){box.innerHTML=`<div class="ask"><b>Zurück zu nur deinen Daten?</b><p class="note" style="margin:4px 0 12px">Der gemeinsame Haushalt bleibt bestehen. Du siehst danach wieder nur, was in deinem eigenen Bereich liegt.</p><div class="bar"><button class="btn" id="tja">Ja, zurück</button><button class="btn" id="tnein">Abbrechen</button></div></div>`;

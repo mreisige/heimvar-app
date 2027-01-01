@@ -133,6 +133,30 @@ Deno.serve(async (req) => {
       for (const l of links || []) { try { const r = await syncLink(admin, l); neu += r.neu; bezahlt += r.bezahlt.length; } catch (e) { await admin.from("fam_bank_link").update({ last_error: String((e as Error).message).slice(0, 300) }).eq("id", l.id); } }
       return json({ ok: true, neu, bezahlt });
     }
+    // Kontoauszug, CSV oder PayPal hochgeladen: Buchungen speichern (doppelte werden übersprungen) und Rechnungen abgleichen
+    if (body.action === "import") {
+      const quelle = ["pdf", "csv", "paypal", "kreditkarte"].includes(body.quelle) ? body.quelle : "pdf";
+      const iban = String(body.iban || "").replace(/\s/g, "").toUpperCase().slice(0, 34);
+      const liste = (Array.isArray(body.buchungen) ? body.buchungen : []).slice(0, 2000);
+      const rows: any[] = []; const keys = new Set<string>();
+      for (const b of liste) {
+        const datum = /^\d{4}-\d{2}-\d{2}$/.test(String(b?.datum)) ? String(b.datum) : null;
+        const betrag = Math.round(Number(b?.betrag) * 100) / 100;
+        if (!datum || !isFinite(betrag) || !betrag) continue;
+        const name = String(b?.name || "").replace(/\s+/g, " ").trim().slice(0, 200), zweck = String(b?.zweck || "").replace(/\s+/g, " ").trim().slice(0, 300);
+        let key = `imp:${quelle}:${iban}:${datum}:${betrag.toFixed(2)}:${norm(name).slice(0, 40)}:${norm(zweck).slice(0, 40)}`;
+        while (keys.has(key)) key += "+"; keys.add(key);
+        rows.push({ haushalt_id: hh, link_id: null, tx_key: key, konto_iban: iban, datum, betrag, name, zweck, iban: String(b?.iban || "").replace(/\s/g, "").toUpperCase().slice(0, 34), kategorie: b?.kategorie ? String(b.kategorie).slice(0, 40) : null, quelle });
+      }
+      let neu = 0;
+      for (let i = 0; i < rows.length; i += 500) {
+        const { data, error } = await admin.from("fam_bank_tx").upsert(rows.slice(i, i + 500), { onConflict: "haushalt_id,tx_key", ignoreDuplicates: true }).select("id");
+        if (error) throw new Error(error.message);
+        neu += (data || []).length;
+      }
+      const bez = await abgleichen(admin, hh);
+      return json({ ok: true, neu, doppelt: rows.length - neu, bezahlt: bez.length });
+    }
     if (body.action === "unlink") {
       const { data: l } = await admin.from("fam_bank_link").select("*").eq("id", String(body.id || "")).eq("haushalt_id", hh).maybeSingle();
       if (!l) return json({ error: "nf" }, 404);
