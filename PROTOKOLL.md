@@ -28,3 +28,13 @@ Ablage im Repo:
 
 ## 01.01.2027
 - Kündigung: Knopf "Adresse suchen" im Kündigungsschreiben. KI sucht auf der Seite des Anbieters Postanschrift, Kündigungs-E-Mail und Online-Kündigung, bei Zeitungen den Verlag bzw. Leserservice. Ergebnis mit Quellen, erst nach "Übernehmen" gespeichert, steht dann im Brief; Knopf "Online kündigen" (Commit a03a9fa, fam-ai über das Supabase-Dashboard veröffentlicht, heimvar.de live)
+
+## 01.01.2027 (Abend)
+- Mehr/Einstellungen neu: "Meine Angaben" je Person (vorher gemeinsam, überschrieben sich gegenseitig; Speichern zeigt jetzt echtes Ergebnis), Haushalt mit Personen bearbeiten/hinzufügen/entfernen, Einladungen zurückziehen, Zugang entziehen (nur Ersteller), Haushalt umbenennen
+- Neue Seite "Daten hinzufügen" mit allen Wegen (Foto/PDF, E-Mail, Teilen, Inventur, Kontoauszug, PayPal, Bank, Notfall)
+- Kontoauszug-Import (PDF, Foto, CSV jeder Bank, PayPal-CSV): KI liest Buchungen aus, ordnet Kategorien zu (auch Unterhalt, Gehalt, Kindergeld), Vorschau, Doppelte werden übersprungen, offene Rechnungen automatisch abgehakt
+- "Konten und Umsätze": Monatsübersicht Einnahmen/Ausgaben/Übrig mit Kategorien, Umsatzliste mit Suche und Filter, Nachträglich einordnen, Import entfernen
+- Datenbank: Migration 20270101_konto_import_mitglieder.sql im SQL-Editor ausgeführt (mit OK von Marcus)
+- fam-ai (kontoauszug, csvmap, kategorien) und fam-bank (import) über Supabase-Dashboard veröffentlicht; Web über Netlify
+- Commit 28d24c1 + Protokoll, Sicherungszweig sicherung-2027-01-01b
+- Offen: Kontostand-Prognose, Preiserhöhungs-Warnung, Doppel-Abos
