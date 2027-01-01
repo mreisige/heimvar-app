@@ -111,6 +111,7 @@ async function ki(body){
 }
 const sample=async(prompt,opts={})=>{const r=await ki({action:"pruefen",text:prompt});if(opts.onText)opts.onText({text:r.text||""});return r.text};
 sample.limits=async()=>({images:{maxCount:4}});
+sample.adresse=async v=>{const r=await ki({action:"adresse",vertrag:v});if(!r||!r.adresse)throw{code:"failed"};return r.adresse};
 sample.preis=async v=>{const r=await ki({action:"preischeck",vertrag:v});if(!r||!r.check)throw{code:"failed"};return r.check};
 sample.json=async(prompt,opts={})=>{const bilder=[];for(const bl of (opts.images||[]).slice(0,4))bilder.push({typ:bl.type||"image/jpeg",data:await b64(bl)});
   const r=await ki({action:"lesen",prompt,bilder});return r.json};

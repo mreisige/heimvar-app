@@ -732,7 +732,7 @@ function vFormular(v,f){
     const web=$("#v-web").value.trim();
     const n={...v,anbieter:$("#v-anb").value.trim(),tarif:$("#v-tarif").value.trim(),kategorie:$("#v-kat").value,fuer:$("#v-fuer").value.trim(),betrag:zahl($("#v-betrag").value),intervall:$("#v-int").value,zahlweg:$("#v-zw").value,
       beginn:$("#v-beginn").value,ende:$("#v-ende").value,frist:zahl($("#v-frist").value),fristEinheit:$("#v-fe").value,verl:$("#v-verl").value,kundennr:$("#v-kdnr").value.trim(),vertragsnr:$("#v-vnr").value.trim(),
-      login:$("#v-login").value.trim(),web:web&&!/^https?:\/\//i.test(web)?"https://"+web:web,mail:$("#v-mail").value.trim(),tel:$("#v-tel").value.trim(),adresse:$("#v-adr").value.trim(),kaum,notiz:$("#v-notiz").value.trim(),details:$("#v-det").value.trim(),bonusBis:$("#v-bonus").value,erhoehtAb:$("#v-erh").value,erhoehtMitgeteilt:$("#v-erhm").value};
+      login:$("#v-login").value.trim(),web:web&&!/^https?:\/\//i.test(web)?"https://"+web:web,mail:$("#v-mail").value.trim(),tel:$("#v-tel").value.trim(),adresse:$("#v-adr").value.trim(),adrKomplett:$("#v-adr").value.trim()===(v.adresse||"")?!!v.adrKomplett:false,kaum,notiz:$("#v-notiz").value.trim(),details:$("#v-det").value.trim(),bonusBis:$("#v-bonus").value,erhoehtAb:$("#v-erh").value,erhoehtMitgeteilt:$("#v-erhm").value};
     if(!n.anbieter){ai.className="ai warn";ai.textContent="Bitte den Anbieter eintragen.";$("#v-anb").focus();return}
     ok.disabled=true;
     for(const x of pg.filter(x=>x.file)){if(!assets)break;ai.className="ai";ai.textContent="Dokument wird hochgeladen…";try{const r=await assets.upload(x.file);x.id=r.id;x.typ=r.contentType||x.file.type;delete x.file}catch(err){ai.className="ai warn";ai.textContent="Hochladen hat nicht geklappt. Bitte noch einmal speichern.";ok.disabled=false;return}}
@@ -830,7 +830,7 @@ function kFrage(v){
 }
 function brief(v,ende){
   const p=profil,ort=(p.plzort||"").replace(/^\d+\s*/,"");
-  const adr=v.adresse||"",kopf=adr.split("\n")[0].trim().toLowerCase()===(v.anbieter||"").trim().toLowerCase()?adr:[v.anbieter,adr].filter(Boolean).join("\n");
+  const adr=v.adresse||"",kopf=v.adrKomplett||adr.split("\n")[0].trim().toLowerCase()===(v.anbieter||"").trim().toLowerCase()?adr:[v.anbieter,adr].filter(Boolean).join("\n");
   return [p.name,p.strasse,p.plzort,"",kopf,"",`${ort?ort+", ":""}${dDE(heute()).split(".").map(pad).join(".")}`,"",
   `Kündigung${v.tarif?" "+v.tarif:""}`,v.kundennr?"Kundennummer: "+v.kundennr:"",v.vertragsnr?"Vertragsnummer: "+v.vertragsnr:"","",
   "Sehr geehrte Damen und Herren,","",
@@ -845,12 +845,29 @@ function kuendigen(v){
   D.innerHTML=`<div class="dh"><h2 tabindex="-1" autofocus>Kündigung ${esc(v.anbieter)}</h2><button class="btn ghost" data-x>Abbrechen</button></div><div class="db">
   ${fehlt?`<div class="banner" style="margin-bottom:12px">Einmal deine Angaben eintragen, sie werden für alle Kündigungen gemerkt.</div><div class="grid" style="margin-bottom:16px">${feld("p-name","Name",`<input class="field" id="p-name" value="${esc(profil.name)}" autocomplete="name">`,1)}${feld("p-str","Straße",`<input class="field" id="p-str" value="${esc(profil.strasse)}" autocomplete="street-address">`)}${feld("p-ort","PLZ und Ort",`<input class="field" id="p-ort" value="${esc(profil.plzort)}">`)}</div><button class="btn" id="p-ok" style="margin-bottom:16px">Angaben übernehmen</button>`:""}
   <p class="note" style="margin-top:0">${t.bis&&!t.flex?`Muss bis ${dDE(t.bis)} beim Anbieter sein.`:"Frist beachten."} Am sichersten online im Kundenportal (dort gibt es einen Kündigungsknopf) oder per E-Mail. Brief nur per Einschreiben.</p>
+  ${sample?`<div class="${!v.adresse||!v.mail?"ask":""}" id="k-adr" style="margin-bottom:14px">${!v.adresse||!v.mail?`<b>${!v.adresse&&!v.mail?"Adresse und E-Mail fehlen noch":!v.adresse?"Postanschrift fehlt noch":"E-Mail fehlt noch"}</b><p class="note" style="margin:4px 0 8px">HEIMVAR sucht die offizielle Kündigungsadresse${v.kategorie==="Zeitung und Zeitschrift"?" beim Verlag":""} im Netz.</p>`:""}<button class="btn sm" id="k-such">${v.adresse&&v.mail?"Kündigungsadresse neu suchen":"Adresse suchen"}</button></div>`:""}
   <label class="l" for="k-text">Kündigungsschreiben</label><textarea class="field" id="k-text" rows="16" style="font-size:15px">${esc(brief(v,ende))}</textarea>
-  <div class="bar" style="margin-top:10px"><button class="btn sm" id="k-copy">Text kopieren</button>${v.mail?`<a class="btn sm" id="k-mail">Als E-Mail an ${esc(v.mail)}</a>`:""}${/^https:\/\//i.test(v.web||"")?`<a class="btn sm" href="${esc(v.web)}" target="_blank" rel="noopener">Kundenportal öffnen</a>`:""}<span class="note" id="cp" aria-live="polite"></span></div>
+  <div class="bar" style="margin-top:10px"><button class="btn sm" id="k-copy">Text kopieren</button>${v.mail?`<a class="btn sm" id="k-mail">Als E-Mail an ${esc(v.mail)}</a>`:""}${/^https:\/\//i.test(v.kuendUrl||"")?`<a class="btn sm" href="${esc(v.kuendUrl)}" target="_blank" rel="noopener">Online kündigen</a>`:""}${/^https:\/\//i.test(v.web||"")&&v.web!==v.kuendUrl?`<a class="btn sm" href="${esc(v.web)}" target="_blank" rel="noopener">Kundenportal öffnen</a>`:""}<span class="note" id="cp" aria-live="polite"></span></div>
   <div class="grid" style="margin-top:20px">${feld("k-zum","Gekündigt zum",`<input class="field" type="date" id="k-zum" value="${esc(ende)}">`)}</div></div>
   <div class="df"><button class="btn main" id="k-ok">Als gekündigt markieren</button></div>`;
   D.querySelectorAll("[data-x]").forEach(x=>x.onclick=zu);
   const pok=$("#p-ok");if(pok)pok.onclick=async()=>{profil={...profil,name:$("#p-name").value.trim(),strasse:$("#p-str").value.trim(),plzort:$("#p-ort").value.trim()};if(profRef){try{await profRef.set(profil)}catch(e){}}else{try{localStorage.setItem("belege_profil",JSON.stringify(profil))}catch(e){}}kuendigen(v)};
+  const ks=$("#k-such");if(ks)ks.onclick=async()=>{
+    ks.disabled=true;const box=$("#k-adr");box.className="ask";box.innerHTML=`<b>Suche läuft…</b><p class="note" style="margin:4px 0 0">HEIMVAR sucht auf der Seite des Anbieters nach Anschrift, E-Mail und Online-Kündigung. Das dauert bis zu einer Minute.</p>`;
+    try{const a=await sample.adresse({anbieter:v.anbieter,kategorie:v.kategorie,tarif:v.tarif,web:v.web});
+      if(!a.adresse&&!a.email&&!a.url){box.innerHTML=`<b>Nichts Eindeutiges gefunden.</b><p class="note" style="margin:4px 0 0">Bitte im Vertrag, auf einer Rechnung oder im Impressum des Anbieters nachsehen und unter „Bearbeiten“ eintragen.</p>`;return}
+      const q=(a.quellen||[]).filter(x=>/^https:\/\//i.test(x.url||""));
+      box.innerHTML=`<b>Gefunden${a.sicher?"":", bitte kurz prüfen"}</b>
+      ${a.adresse?`<p style="white-space:pre-line;margin:8px 0 0">${esc(a.adresse)}</p>`:""}
+      ${a.email?`<p style="margin:6px 0 0">E-Mail: ${esc(a.email)}</p>`:""}
+      ${a.url?`<p style="margin:6px 0 0"><a href="${esc(a.url)}" target="_blank" rel="noopener">Online-Kündigung öffnen</a></p>`:""}
+      ${a.hinweis?`<p class="note" style="margin:6px 0 0">${esc(a.hinweis)}</p>`:""}
+      ${q.length?`<p class="note" style="margin:6px 0 0">Quellen: ${q.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc((x.titel||x.url).slice(0,50))}</a>`).join(", ")}</p>`:""}
+      <div class="bar" style="margin-top:10px"><button class="btn sm main" id="k-uebern">Übernehmen</button><button class="btn sm ghost" id="k-nein">Verwerfen</button></div>`;
+      $("#k-nein").onclick=()=>kuendigen(v);
+      $("#k-uebern").onclick=async()=>{const n={...v};if(a.adresse){n.adresse=a.adresse;n.adrKomplett=true}if(a.email)n.mail=a.email;if(a.url)n.kuendUrl=a.url;await vSpeichern(n);Object.assign(v,n);kuendigen(v);toast("Adresse übernommen.",null)};
+    }catch(e){box.innerHTML=`<p class="note" style="margin:0">${e&&e.code==="rate_limited"?"Gerade zu viele Anfragen. Bitte in ein paar Minuten noch einmal.":"Die Suche hat nicht geklappt. Bitte später noch einmal."}</p>`}
+  };
   $("#k-copy").onclick=async()=>{try{await navigator.clipboard.writeText($("#k-text").value);$("#cp").textContent="Kopiert."}catch(e){$("#cp").textContent="Bitte Text markieren und kopieren."}};
   const m=$("#k-mail");if(m)m.href="mailto:"+encodeURIComponent(v.mail).replace("%40","@")+"?subject="+encodeURIComponent("Kündigung"+(v.kundennr?" Kundennummer "+v.kundennr:""))+"&body="+encodeURIComponent($("#k-text").value);
   $("#k-text").oninput=()=>{if(m)m.href=m.href.split("&body=")[0]+"&body="+encodeURIComponent($("#k-text").value)};

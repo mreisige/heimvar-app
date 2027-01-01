@@ -189,6 +189,28 @@ Antworte am Ende ausschließlich mit diesem JSON:
       return json({ ok: true, check: { bewertung: ["gut", "mittel", "teuer", "unklar"].includes(d.bewertung) ? d.bewertung : "unklar", markt: strip(d.markt, 300), ersparnis: Math.max(0, num(d.ersparnis) ?? 0), text: strip(d.text, 900), fehlt: strip(d.fehlt, 200), quellen: r.quellen, suche } }, 200, o);
     }
 
+    if (body.action === "adresse") {
+      const v = body.vertrag ?? {};
+      const s = (x: unknown, n = 200) => String(x ?? "").replace(/[\r\n]+/g, " ").slice(0, n);
+      const aufgabe = `Finde für eine Kündigung in Deutschland die offizielle Kontaktadresse dieses Vertrags.
+Anbieter: ${s(v.anbieter, 100)}
+Kategorie: ${s(v.kategorie, 60)}
+Tarif oder Produkt: ${s(v.tarif, 120) || "unbekannt"}
+Webseite laut Vertrag: ${s(v.web, 150) || "unbekannt"}
+Suche im Netz auf der offiziellen Seite des Anbieters (Impressum, Kontakt, Kündigung, AGB). Bei Zeitungen und Zeitschriften ist der Verlag bzw. dessen Leser- oder Aboservice der richtige Empfänger, nicht die Redaktion. Bei Versicherungen die zuständige Gesellschaft. Wenn es eine eigene Kündigungsadresse, eine Kündigungs-E-Mail oder eine Online-Kündigungsseite ("Verträge hier kündigen") gibt, nimm diese. Erfinde nichts: wenn etwas nicht eindeutig zu finden ist, lass das Feld leer.
+Antworte am Ende ausschließlich mit diesem JSON:
+{"adresse":"Empfänger mehrzeilig mit \\n getrennt: Firmenname mit Rechtsform, ggf. Abteilung (z. B. Kundenservice Kündigung), Straße Hausnummer oder Postfach, PLZ Ort","email":"E-Mail für Kündigungen oder Kundenservice, sonst leer","url":"https-Link zur Online-Kündigung oder Kündigungsseite, sonst leer","hinweis":"ein kurzer Satz, z. B. welcher Weg am sichersten ist, oder leer","sicher":true oder false}`;
+      const system = "Du recherchierst Kontaktdaten für Kündigungen privater Verträge in Deutschland. Antworte auf Deutsch, knapp, ohne Gedankenstriche. Nur Angaben, die du in seriösen Quellen gefunden hast, am besten auf der Seite des Anbieters selbst.";
+      const r = await claudeSuche(key, system, aufgabe);
+      if (!r) return json({ error: "suche" }, 502, o);
+      const i = r.text.lastIndexOf('{"adresse"');
+      const d = i >= 0 ? jsonOf(r.text.slice(i)) : jsonOf(r.text);
+      if (!d) return json({ error: "parse" }, 502, o);
+      const strip = (x: unknown, n: number) => String(x ?? "").replace(/[\u2013\u2014]/g, ",").replace(/\\n/g, "\n").trim().slice(0, n);
+      const email = strip(d.email, 120), url = strip(d.url, 300);
+      return json({ ok: true, adresse: { adresse: strip(d.adresse, 300), email: /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email) ? email : "", url: /^https:\/\//i.test(url) ? url : "", hinweis: strip(d.hinweis, 200), sicher: d.sicher === true, quellen: r.quellen } }, 200, o);
+    }
+
     if (body.action === "pruefen") {
       const frage = String(body.text ?? "").slice(0, 8000);
       if (!frage) return json({ error: "leer" }, 400, o);
