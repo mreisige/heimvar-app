@@ -10,6 +10,7 @@ main{max-width:400px;text-align:center}h1{font:800 26px/1.15 Archivo,Arial,sans-
  if(q.get("error")){fertig("Nicht verbunden","Die Freigabe bei der Bank wurde abgebrochen. Du kannst es in HEIMVAR unter Mehr, Bank erneut versuchen.");return}
  try{const r=await fetch("https://xdztrqhzbuvdvmqvfzha.supabase.co/functions/v1/fam-bank",{method:"POST",headers:{"Content-Type":"application/json",apikey:"sb_publishable_da9T5Wm_K5FvP7Ve7cJs9g_pYpZDOTe"},body:JSON.stringify({action:"session",state:q.get("state")||"",code:q.get("code")||""})});
   const j=await r.json();if(!j.ok)throw j;
+  if(j.auswahl){fertig("Bank verbunden",`Bei dieser Bank gibt es ${j.konten} Konten. Bitte jetzt in HEIMVAR unter Konten auswählen, welche davon abgerufen werden sollen. In der iPhone-App dieses Fenster einfach schließen.`);return}
   fertig("Konto verbunden",`${j.neu} Umsätze abgerufen${j.bezahlt?", "+j.bezahlt+" Rechnungen automatisch abgehakt":""}. Ab jetzt ruft HEIMVAR jeden Morgen neue Umsätze ab. In der iPhone-App dieses Fenster einfach schließen.`)}
  catch(e){fertig("Das hat nicht geklappt",e&&e.error==="expired"?"Der Vorgang hat zu lange gedauert. Bitte in HEIMVAR noch einmal auf Konto verbinden tippen.":"Bitte in HEIMVAR unter Mehr, Bank noch einmal versuchen.")}})();
 </script></body></html>

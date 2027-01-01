@@ -105,8 +105,11 @@ Deno.serve(async (req) => {
       if (!pend || Date.now() - new Date(pend.created_at).getTime() > 3600e3) return json({ error: "expired" }, 400);
       await admin.from("fam_bank_pending").delete().eq("state", state);
       const s = await eb("/sessions", { method: "POST", body: JSON.stringify({ code }) });
-      const accounts = (s.accounts || []).map((a: any) => ({ uid: a.uid, iban: a.account_id?.iban || "", name: a.name || a.product || "", aktiv: true }));
+      const accounts = (s.accounts || []).map((a: any) => ({ uid: a.uid, iban: a.account_id?.iban || "", name: a.name || a.product || "", produkt: a.product || "", waehrung: a.currency || "", aktiv: true }));
+      const mehr = accounts.length > 1;
+      if (mehr) accounts.forEach((a: any) => { a.aktiv = false; a.waehlen = true; });
       const { data: link } = await admin.from("fam_bank_link").insert({ haushalt_id: pend.haushalt_id, session_id: s.session_id, aspsp: pend.aspsp || s.aspsp?.name || "", accounts, valid_until: s.access?.valid_until || null }).select("*").single();
+      if (mehr) return json({ ok: true, konten: accounts.length, auswahl: true, neu: 0, bezahlt: 0 });
       let r = { neu: 0, bezahlt: [] as any[] };
       try { r = await syncLink(admin, link); } catch (e) { await admin.from("fam_bank_link").update({ last_error: String((e as Error).message).slice(0, 300) }).eq("id", link.id); }
       return json({ ok: true, konten: accounts.length, neu: r.neu, bezahlt: r.bezahlt.length });
@@ -156,6 +159,25 @@ Deno.serve(async (req) => {
       }
       const bez = await abgleichen(admin, hh);
       return json({ ok: true, neu, doppelt: rows.length - neu, bezahlt: bez.length });
+    }
+    // Kontenauswahl: welche Konten einer Bankverbindung abgerufen werden
+    if (body.action === "konten") {
+      const { data: l } = await admin.from("fam_bank_link").select("*").eq("id", String(body.id || "")).eq("haushalt_id", hh).maybeSingle();
+      if (!l) return json({ error: "nf" }, 404);
+      const an = new Set((Array.isArray(body.aktiv) ? body.aktiv : []).map(String));
+      const accounts = (Array.isArray(l.accounts) ? l.accounts : []).map((a: any) => { const x = { ...a, aktiv: an.has(String(a.uid)) }; delete x.waehlen; return x; });
+      if (!accounts.some((a: any) => a.aktiv)) return json({ error: "keins" }, 400);
+      await admin.from("fam_bank_link").update({ accounts }).eq("id", l.id);
+      let entfernt = 0;
+      if (body.entfernen) {
+        for (const a of accounts.filter((a: any) => !a.aktiv)) {
+          const { data } = await admin.from("fam_bank_tx").delete().eq("haushalt_id", hh).eq("link_id", l.id).like("tx_key", `${String(a.uid).replace(/[%_]/g, "")}:%`).select("id");
+          entfernt += (data || []).length;
+        }
+      }
+      let r = { neu: 0, bezahlt: [] as any[] };
+      try { r = await syncLink(admin, { ...l, accounts, last_sync: accounts.some((a: any, i: number) => a.aktiv && !(l.accounts[i] || {}).aktiv) ? null : l.last_sync }); } catch (e) { await admin.from("fam_bank_link").update({ last_error: String((e as Error).message).slice(0, 300) }).eq("id", l.id); }
+      return json({ ok: true, entfernt, neu: r.neu, bezahlt: r.bezahlt.length });
     }
     if (body.action === "unlink") {
       const { data: l } = await admin.from("fam_bank_link").select("*").eq("id", String(body.id || "")).eq("haushalt_id", hh).maybeSingle();

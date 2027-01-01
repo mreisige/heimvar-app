@@ -1196,8 +1196,24 @@ document.addEventListener("submit",async e=>{if(e.target.id!=="nff")return;e.pre
 let bank={geladen:false,links:[],tx:[],eingerichtet:true,laed:false};
 async function bankLaden(){if(!window.HV||!HV.hh||bank.laed)return;bank.laed=true;
   try{const [{data:links},{data:tx}]=await Promise.all([HV.sb.from("fam_bank_link").select("*").eq("haushalt_id",HV.hh),HV.sb.from("fam_bank_tx").select("*").eq("haushalt_id",HV.hh).order("datum",{ascending:false}).limit(400)]);
-    bank={...bank,links:links||[],tx:tx||[],geladen:true}}catch(e){bank.geladen=true}bank.laed=false;if(view==="bank"&&!D.open)render()}
+    const aus=new Set();(links||[]).forEach(l=>(l.accounts||[]).forEach(a=>{if(a.aktiv===false)aus.add(l.id+"|"+a.uid)}));
+    bank={...bank,links:links||[],tx:(tx||[]).filter(t=>!t.link_id||!aus.has(t.link_id+"|"+String(t.tx_key).split(":")[0])),geladen:true}}catch(e){bank.geladen=true}bank.laed=false;if(view==="bank"&&!D.open)render()}
 async function fb(body){const {data,error}=await HV.sb.functions.invoke("fam-bank",{body});if(error){let m="";try{m=(await error.context.json()).error}catch(_){}throw{code:m||"fehler"}}return data}
+function kontenWahl(l){if(!l)return;const acc=l.accounts||[],erst=acc.some(a=>a.waehlen);
+  D.innerHTML=`<form id="kwf"><div class="dh"><h2 tabindex="-1" autofocus>Konten bei ${esc(l.aspsp||"der Bank")}</h2><button type="button" class="btn ghost" data-x>Abbrechen</button></div><div class="db">
+  <p class="note" style="margin-top:0">Nur die angehakten Konten ruft HEIMVAR ab und wertet sie aus. Das lässt sich jederzeit ändern.</p>
+  <div class="list">${acc.map(a=>`<label class="li" style="cursor:pointer;gap:12px;justify-content:flex-start"><input type="checkbox" name="k" value="${esc(a.uid)}" ${a.aktiv!==false&&!a.waehlen?"checked":""} style="flex:none;width:20px;height:20px;accent-color:var(--brand)"><span>${esc(a.name||a.produkt||"Konto")}<small>${a.iban?esc(String(a.iban).replace(/(.{4})/g,"$1 ").trim()):"ohne IBAN"}${a.produkt&&a.produkt!==a.name?", "+esc(a.produkt):""}</small></span></label>`).join("")}</div>
+  ${erst?"":`<label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="kw-weg" checked style="flex:none;width:20px;height:20px;margin-top:2px;accent-color:var(--brand)"><span class="note" style="margin:0">Bereits abgerufene Umsätze der nicht angehakten Konten aus HEIMVAR entfernen. Bei der Bank bleibt alles, wie es ist.</span></label>`}
+  <p class="note" id="kw-info" aria-live="polite"></p></div><div class="df"><button class="btn main">Übernehmen</button></div></form>`;
+  D.querySelector("[data-x]").onclick=zu;
+  $("#kwf").onsubmit=async e=>{e.preventDefault();const aktiv=[...D.querySelectorAll('input[name=k]:checked')].map(i=>i.value),info=$("#kw-info");
+    if(!aktiv.length){info.textContent="Bitte mindestens ein Konto anhaken.";return}
+    const b=D.querySelector(".df .btn");b.disabled=true;b.textContent="Umsätze werden abgerufen…";
+    try{const w=$("#kw-weg");const r=await fb({action:"konten",id:l.id,aktiv,entfernen:!!(w&&w.checked)});zu();bank.geladen=false;if(HV.neuLaden)HV.neuLaden();bankLaden();
+      toast(`${aktiv.length===1?"1 Konto":aktiv.length+" Konten"} aktiv${r.neu?", "+r.neu+" Umsätze abgerufen":""}${r.entfernt?", "+r.entfernt+" Umsätze entfernt":""}.`)}
+    catch(x){b.disabled=false;b.textContent="Übernehmen";info.textContent="Das hat nicht geklappt. Bitte noch einmal versuchen."}};
+  D.showModal();
+}
 function abos(){
   const aus=bank.tx.filter(t=>+t.betrag<0&&t.name);const g={};
   for(const t of aus){const k=t.name.toLowerCase().replace(/[^a-zäöüß]+/g," ").trim().split(" ").slice(0,2).join(" ");if(k.length<3)continue;(g[k]||=[]).push(t)}
@@ -1370,7 +1386,7 @@ let bMon=heute().slice(0,7),bKat="",bSuch="";
 function rBank(){
   if(!bank.geladen){bankLaden();return `<h1>Konten und Umsätze</h1><p class="note">Wird geladen…</p>`}
   const zu0=bank.tx.filter(t=>t.beleg_id),ab=abos();
-  const linkH=bank.links.map(l=>{const t=l.valid_until?Math.round((new Date(l.valid_until)-new Date())/864e5):null;return `<div class="li" style="cursor:default"><span>${esc(l.aspsp||"Bank")}<small>${(l.accounts||[]).map(a=>"…"+esc(String(a.iban||"").slice(-4))).join(", ")}${l.last_sync?", abgerufen "+dDE(String(l.last_sync).slice(0,10)):""}${t!=null?(t<=7?`, <b style="color:var(--err)">Freigabe endet in ${t} Tagen</b>`:`, Freigabe noch ${t} Tage`):""}${l.last_error?`<br><span style="color:var(--warn)">${esc(l.last_error)}</span>`:""}</small></span><button class="btn sm" data-unlink="${esc(l.id)}">Trennen</button></div>`}).join("");
+  const linkH=bank.links.map(l=>{const t=l.valid_until?Math.round((new Date(l.valid_until)-new Date())/864e5):null;const acc=l.accounts||[],an=acc.filter(a=>a.aktiv!==false);return `${acc.some(a=>a.waehlen)?`<div class="banner" style="margin:8px 0">Bei ${esc(l.aspsp||"dieser Bank")} gibt es ${acc.length} Konten. Bitte auswählen, welche HEIMVAR abrufen soll. <button class="btn sm main" data-kwahl="${esc(l.id)}" style="margin-left:6px">Konten auswählen</button></div>`:""}<div class="li" style="cursor:default"><span>${esc(l.aspsp||"Bank")}<small>${an.length?an.map(a=>esc(a.name||"Konto")+" …"+esc(String(a.iban||"").slice(-4))).join(", "):"noch kein Konto gewählt"}${acc.length>an.length&&an.length?`, ${acc.length-an.length} ausgeblendet`:""}${l.last_sync?", abgerufen "+dDE(String(l.last_sync).slice(0,10)):""}${t!=null?(t<=7?`, <b style="color:var(--err)">Freigabe endet in ${t} Tagen</b>`:`, Freigabe noch ${t} Tage`):""}${l.last_error?`<br><span style="color:var(--warn)">${esc(l.last_error)}</span>`:""}</small></span><span style="display:flex;gap:6px">${acc.length>1?`<button class="btn sm" data-kwahl="${esc(l.id)}">Konten</button>`:""}<button class="btn sm" data-unlink="${esc(l.id)}">Trennen</button></span></div>`}).join("");
   const imp={};bank.tx.filter(t=>!t.link_id).forEach(t=>{const k=(t.quelle||"pdf")+"|"+(t.konto_iban||"");(imp[k]||=[]).push(t)});
   const QN={pdf:"Kontoauszug",csv:"CSV-Export",paypal:"PayPal",kreditkarte:"Kreditkarte"};
   const mon=bank.tx.filter(t=>String(t.datum).slice(0,7)===bMon),S=summenNach(mon),max=Math.max(1,...S.ein.map(x=>x[1]),...S.aus.map(x=>x[1]));
@@ -1409,7 +1425,8 @@ function bankEvents(){
     bank.geladen=false;toast("Import entfernt.");render()});
 }
 document.addEventListener("click",async e=>{
-  const c=e.target.closest("#bconn,#bsync,[data-unlink],[data-abo],[data-bank]");if(!c)return;
+  const c=e.target.closest("#bconn,#bsync,[data-unlink],[data-abo],[data-bank],[data-kwahl]");if(!c)return;
+  if(c.dataset.kwahl){kontenWahl(bank.links.find(l=>l.id===c.dataset.kwahl));return}
   try{
     if(c.id==="bconn"){const box=$("#bbox");box.innerHTML=`<p class="note">Banken werden geladen…</p>`;const r=await fb({action:"banks"});
       box.innerHTML=`<label class="l" for="bsuch">Deine Bank</label><input class="field" id="bsuch" placeholder="z. B. Sparkasse, Volksbank, ING" autocomplete="off"><div class="list" id="bl" style="max-height:320px;overflow:auto;margin-top:8px"></div>`;
