@@ -38,3 +38,9 @@ Ablage im Repo:
 - fam-ai (kontoauszug, csvmap, kategorien) und fam-bank (import) über Supabase-Dashboard veröffentlicht; Web über Netlify
 - Commit 28d24c1 + Protokoll, Sicherungszweig sicherung-2027-01-01b
 - Offen: Kontostand-Prognose, Preiserhöhungs-Warnung, Doppel-Abos
+
+## 01.01.2027 (später)
+- Konten: "Was diesen Monat noch kommt" (Prognose Monatsende), Hinweise bei Preiserhöhung, doppelter Abbuchung und mehreren ähnlichen Abos
+- Kontenauswahl bei Banken mit mehreren Konten (z. B. Volksbank): neue Verbindungen rufen erst nach Auswahl ab; bestehende über Knopf "Konten"; Umsätze abgewählter Konten werden ausgeblendet und auf Wunsch aus HEIMVAR entfernt (fam-bank action "konten")
+- fam-bank über Dashboard veröffentlicht, Web über Netlify
+- Commits 5034aee, 7bc1725, Sicherungszweig sicherung-2027-01-01c
