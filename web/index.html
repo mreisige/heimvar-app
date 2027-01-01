@@ -230,6 +230,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
 const heute=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+const tagVor=n=>{const d=new Date(Date.now()-n*864e5);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 const dDE=s=>{if(!s)return"";const[y,m,d]=s.split("-");return +d+"."+ +m+"."+y};
 const eur=n=>(Number(n)||0).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
 const tage=s=>{if(!s)return null;const[y,m,d]=s.split("-").map(Number);const t=new Date();return Math.round((new Date(y,m-1,d)-new Date(t.getFullYear(),t.getMonth(),t.getDate()))/864e5)};
@@ -1202,9 +1203,53 @@ function abos(){
   for(const t of aus){const k=t.name.toLowerCase().replace(/[^a-zäöüß]+/g," ").trim().split(" ").slice(0,2).join(" ");if(k.length<3)continue;(g[k]||=[]).push(t)}
   const bek=vertraege.map(v=>(v.anbieter||"").toLowerCase());
   return Object.values(g).map(l=>{const m=new Set(l.map(t=>String(t.datum).slice(0,7)));const bet=l.map(t=>Math.abs(+t.betrag));const avg=bet.reduce((a,b)=>a+b,0)/bet.length;
-    const gleich=bet.every(b=>Math.abs(b-avg)<=Math.max(1,avg*.15));return{name:l[0].name,n:m.size,betrag:Math.round(avg*100)/100,letzte:l[0].datum,gleich}})
+    const gleich=bet.every(b=>Math.abs(b-avg)<=Math.max(1,avg*.15));const le=l.reduce((x,t)=>t.datum>x.datum?t:x,l[0]);return{name:le.name,n:m.size,betrag:Math.round(avg*100)/100,letzte:le.datum,gleich}})
    .filter(a=>a.n>=2&&a.gleich&&!bek.some(b=>b&&(a.name.toLowerCase().includes(b.split(" ")[0])||b.includes(a.name.toLowerCase().split(" ")[0])))).sort((a,b)=>b.betrag-a.betrag).slice(0,15);
 }
+/* ---------- Hinweise: Prognose, Preiserhöhung, doppelte Abos ---------- */
+const txKey=t=>(t.name||"").toLowerCase().replace(/[^a-zäöüß]+/g," ").trim().split(" ").slice(0,2).join(" ");
+function regelmaessig(){
+  const g={};for(const t of bank.tx){if(!t.name||t.kategorie==="Umbuchung")continue;const k=txKey(t)+(+t.betrag<0?"-":"+");if(k.length<4)continue;(g[k]||=[]).push(t)}
+  return Object.values(g).map(l=>{l=l.slice().sort((a,b)=>a.datum<b.datum?-1:1);const mon=[...new Set(l.map(t=>String(t.datum).slice(0,7)))];
+    const bet=l.map(t=>+t.betrag),med=[...bet].sort((a,b)=>a-b)[Math.floor(bet.length/2)];
+    const gleich=bet.filter(b=>Math.abs(b-med)<=Math.max(2,Math.abs(med)*.2)).length>=bet.length*.7;
+    const tag=Math.round(l.map(t=>+String(t.datum).slice(8,10)).reduce((a,b)=>a+b,0)/l.length);
+    return{l,mon,med,gleich,tag,name:l[l.length-1].name,kategorie:l[l.length-1].kategorie,zuletzt:+l[l.length-1].betrag}}).filter(r=>r.mon.length>=2&&r.gleich);
+}
+function hinweise(){
+  const H=[],jetzt=heute().slice(0,7),reg=regelmaessig();
+  // Preiserhöhung: letzte Abbuchung deutlich höher als die vorherigen
+  for(const r of reg){if(r.med>0||r.l.length<3)continue;const last=r.l[r.l.length-1],vor=r.l.slice(0,-1).map(t=>Math.abs(+t.betrag)).sort((a,b)=>a-b),alt=vor[Math.floor(vor.length/2)],neu=Math.abs(+last.betrag);
+    if(neu-alt>=1&&neu>alt*1.03)H.push({art:"preis",t:`${r.name}: Preis gestiegen`,d:`Zuletzt ${eur(neu)} statt bisher ${eur(alt)} (seit ${dDE(last.datum)}). Das sind ${eur((neu-alt)*12)} mehr im Jahr. Bei einer Preiserhöhung hast du meist ein Sonderkündigungsrecht.`})}
+  // Doppelte Abbuchung: gleicher Empfänger, gleicher Betrag, zweimal im selben Monat
+  const dopp={};for(const t of bank.tx){if(+t.betrag>=0||!t.name)continue;const k=txKey(t)+"|"+t.betrag+"|"+String(t.datum).slice(0,7);(dopp[k]||=[]).push(t)}
+  for(const l of Object.values(dopp))if(l.length>=2&&Math.abs(+l[0].betrag)>=3&&!/lebensmittel|restaurant|bargeld|auto/i.test(l[0].kategorie||""))H.push({art:"doppelt",t:`${l[0].name}: ${l.length} gleiche Abbuchungen im selben Monat`,d:`Je ${eur(Math.abs(+l[0].betrag))} am ${l.map(t=>dDE(t.datum)).join(" und ")}. Bitte prüfen, ob das doppelt abgebucht wurde.`});
+  // Ähnliche Abos: mehrere Dienste derselben Art
+  const ARTEN={"Streaming":/netflix|disney|prime video|amazon prime|wow|sky|dazn|rtl|joyn|paramount|apple tv|youtube|magenta ?tv|waipu/i,"Musik":/spotify|apple music|deezer|tidal|amazon music|youtube music/i,"Cloud-Speicher":/icloud|google one|dropbox|onedrive|microsoft 365/i,"Fitness":/fitx|mcfit|urban sports|gymondo|fitness|peloton|clever fit/i,"Handy":/telekom|vodafone|o2|telefonica|congstar|1&1|freenet|aldi talk|blau/i};
+  const aktiv=reg.filter(r=>r.med<0&&r.mon.includes(jetzt)||r.med<0&&r.mon.at(-1)>=tagVor(45).slice(0,7));
+  for(const [art,re] of Object.entries(ARTEN)){const l=aktiv.filter(r=>re.test(r.name));const namen=[...new Set(l.map(r=>r.name.split(/\s+/)[0].toLowerCase()))];
+    if(namen.length>=2)H.push({art:"aehnlich",t:`${namen.length} Abos für ${art}`,d:`${l.map(r=>`${r.name} (${eur(Math.abs(r.med))})`).join(", ")}. Zusammen ${eur(l.reduce((a,r)=>a+Math.abs(r.med),0))} im Monat. Wird alles noch genutzt?`})}
+  return H;
+}
+function prognose(){
+  const jetzt=heute().slice(0,7),reg=regelmaessig().filter(r=>r.mon.at(-1)>=tagVor(62).slice(0,7));
+  const mon=bank.tx.filter(t=>String(t.datum).slice(0,7)===jetzt&&t.kategorie!=="Umbuchung");if(!mon.length)return null;
+  const offen=reg.filter(r=>!r.mon.includes(jetzt));
+  const ein=offen.filter(r=>r.med>0),aus=offen.filter(r=>r.med<0);
+  const istE=mon.filter(t=>+t.betrag>0).reduce((a,t)=>a+ +t.betrag,0),istA=mon.filter(t=>+t.betrag<0).reduce((a,t)=>a- +t.betrag,0);
+  const kE=ein.reduce((a,r)=>a+r.zuletzt,0),kA=aus.reduce((a,r)=>a-r.zuletzt,0);
+  return{istE,istA,kE,kA,ende:istE+kE-istA-kA,ein,aus};
+}
+function hinweiseHTML(){
+  const P=prognose(),H=hinweise();let h="";
+  if(P&&(P.ein.length||P.aus.length))h+=`<div class="sec"><h2>Was diesen Monat noch kommt</h2><p class="note">Regelmäßige Zahlungen, die in den letzten Monaten kamen und diesen Monat noch fehlen.</p>
+  <div class="kpi3"><div><small>Noch erwartet rein</small><b class="num" style="color:var(--pos)">${eur(P.kE)}</b></div><div><small>Noch erwartet raus</small><b class="num">${eur(P.kA)}</b></div><div><small>Übrig am Monatsende, etwa</small><b class="num" style="color:${P.ende<0?"var(--err)":"inherit"}">${eur(P.ende)}</b></div></div>
+  <div class="list" style="margin-top:10px">${[...P.ein,...P.aus].sort((a,b)=>a.tag-b.tag).slice(0,12).map(r=>`<div class="li" style="cursor:default"><span>${esc(r.name)}<small>meist um den ${r.tag}.${r.kategorie?", "+esc(r.kategorie):""}</small></span><span class="num" style="color:${r.med>0?"var(--pos)":"inherit"}">${eur(r.zuletzt)}</span></div>`).join("")}</div>
+  ${P.ende<0?`<div class="banner" style="margin-top:10px">Wenn alles so kommt wie sonst, reicht es diesen Monat nicht ganz. Es fehlen etwa ${eur(-P.ende)}.</div>`:""}</div>`;
+  if(H.length)h+=`<div class="sec"><h2>Hinweise</h2><div class="list">${H.slice(0,10).map(x=>`<div class="li" style="cursor:default;display:block"><span><b style="font-weight:600">${esc(x.t)}</b><small style="display:block;margin-top:2px">${esc(x.d)}</small></span></div>`).join("")}</div></div>`;
+  return h;
+}
+
 /* ---------- Daten hinzufügen ---------- */
 const IC={foto:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',auszug:'<path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 19h4"/>',paypal:'<path d="M7 20l2-14h6a4 4 0 0 1 0 8h-4l-1 6z"/>',bank:'<path d="M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z"/>',mail:'<path d="M3 6h18v12H3z"/><path d="m3 7 9 6 9-6"/>',teilen:'<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/>',vertrag:'<path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>',notfall:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="M12 8v5M12 16h.01"/>'};
 const tile=(id,ic,t,sm)=>`<button class="tile" id="${id}"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${IC[ic]}</svg></span><b>${t}</b><small>${sm}</small></button>`;
@@ -1332,7 +1377,7 @@ function rBank(){
   const ohneK=bank.tx.filter(t=>!t.kategorie).length;
   const monate=[...new Set(bank.tx.map(t=>String(t.datum).slice(0,7)))].sort().reverse();
   const ML=m=>{const [y,mm]=m.split("-");return ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"][+mm-1]+" "+y};
-  const liste=bank.tx.filter(t=>(!bKat||(t.kategorie||"Nicht eingeordnet")===bKat)&&(!bSuch||(t.name+" "+t.zweck).toLowerCase().includes(bSuch.toLowerCase())));
+  const liste=bank.tx.slice().sort((a,b)=>a.datum<b.datum?1:-1).filter(t=>(!bKat||(t.kategorie||"Nicht eingeordnet")===bKat)&&(!bSuch||(t.name+" "+t.zweck).toLowerCase().includes(bSuch.toLowerCase())));
   const kats=[...new Set(bank.tx.map(t=>t.kategorie||"Nicht eingeordnet"))].sort();
   return `<h1>Konten und Umsätze</h1><p class="note" style="margin-top:8px">Alle Einnahmen und Ausgaben an einem Ort: aus der Bankverbindung, aus hochgeladenen Kontoauszügen und von PayPal. Passende Rechnungen werden automatisch abgehakt, regelmäßige Abbuchungen als Abos erkannt.</p>
   <div class="tiles">${tile("im-auszug","auszug","Kontoauszug hochladen","PDF, Foto oder CSV von jeder Bank")}${tile("im-paypal","paypal","PayPal","CSV aus PayPal hochladen")}${tile("bconn","bank",bank.links.length?"Weiteres Konto verbinden":"Bank verbinden","Automatisch abrufen, nur lesen")}</div>
@@ -1344,6 +1389,7 @@ function rBank(){
     ${ohneK?`<div class="bar" style="margin-top:10px"><button class="btn sm" id="bkat">${ohneK} Umsätze automatisch einordnen</button></div>`:""}</div>`:""}
   <div class="sec"><h2>Quellen</h2>${bank.links.length||Object.keys(imp).length?`<div class="list">${linkH}${Object.entries(imp).map(([k,l])=>{const [q,ib]=k.split("|"),ds=l.map(t=>t.datum).sort();return `<div class="li" style="cursor:default"><span>${esc(QN[q]||"Import")}${ib?" …"+esc(ib.slice(-4)):""}<small>${l.length} Buchungen, ${dDE(ds[0])} bis ${dDE(ds[ds.length-1])}</small></span><button class="btn sm" data-impweg="${esc(k)}">Entfernen</button></div>`}).join("")}</div>`:`<p class="note">Noch keine Umsätze. Kontoauszug hochladen oder Bank verbinden.</p>`}
   ${bank.links.length?`<div class="bar" style="margin-top:12px"><button class="btn" id="bsync">Jetzt abrufen</button></div>`:""}</div>
+  ${bank.tx.length?hinweiseHTML():""}
   ${ab.length?`<div class="sec"><h2>Mögliche Abos und Verträge</h2><p class="note">Regelmäßige Abbuchungen, die noch nicht unter Verträge stehen.</p><div class="list">${ab.map((a,i)=>`<div class="li" style="cursor:default"><span>${esc(a.name)}<small>${a.n} Monate, zuletzt ${dDE(a.letzte)}</small></span><span style="display:flex;gap:8px;align-items:center"><span class="num">${eur(a.betrag)}</span><button class="btn sm" data-abo="${i}">Als Vertrag</button></span></div>`).join("")}</div></div>`:""}
   ${zu0.length?`<div class="sec"><h2>Automatisch abgehakt</h2><div class="list">${zu0.slice(0,20).map(t=>{const b=items.find(x=>x.id===t.beleg_id);return `<button class="li" ${b?`data-id="${esc(b.id)}"`:""}><span>${esc(b?b.absender:t.name)}<small>bezahlt am ${dDE(t.datum)}</small></span><span class="num">${eur(Math.abs(t.betrag))}</span></button>`}).join("")}</div></div>`:""}
   ${bank.tx.length?`<div class="sec"><h2>Umsätze</h2><div class="grid"><div><label class="l" for="bsuch">Suchen</label><input class="field" id="bsuch" value="${esc(bSuch)}" placeholder="Name oder Zweck" autocomplete="off"></div><div><label class="l" for="bkatf">Kategorie</label><select class="field" id="bkatf"><option value="">Alle</option>${kats.map(k=>`<option ${k===bKat?"selected":""}>${esc(k)}</option>`).join("")}</select></div></div>
