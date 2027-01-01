@@ -25,3 +25,6 @@ Ablage im Repo:
 - Preis-Check für Verträge live (heimvar.de, Commit bd7a42b): Knopf "Preis-Check" im Vertrag, KI sucht aktuelle Marktpreise im Netz (Funktion fam-ai, Aktion preischeck, über das Supabase-Dashboard veröffentlicht), Bewertung gut/mittel/teuer mit Ersparnis und Quellen
 - Neue Felder: Details zum Tarif, Bonus/Preisgarantie bis, Preiserhöhung ab und mitgeteilt am; Hinweis auf Sonderkündigungsrecht; Erinnerungen (Preis-Check 6 Wochen vor Kündigungsfrist, Bonus-Ende, Sonderkündigung)
 - Kein neuer App-Build nötig, die iPhone-App lädt heimvar.de
+
+## 01.01.2027
+- Kündigung: Knopf "Adresse suchen" im Kündigungsschreiben. KI sucht auf der Seite des Anbieters Postanschrift, Kündigungs-E-Mail und Online-Kündigung, bei Zeitungen den Verlag bzw. Leserservice. Ergebnis mit Quellen, erst nach "Übernehmen" gespeichert, steht dann im Brief; Knopf "Online kündigen" (Commit a03a9fa, fam-ai über das Supabase-Dashboard veröffentlicht, heimvar.de live)
